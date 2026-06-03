@@ -1,0 +1,42 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: exposys-nginx
+  namespace: exposys
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: exposys-nginx
+  template:
+    metadata:
+      labels:
+        app: exposys-nginx
+    spec:
+      containers:
+        - name: nginx
+          image: nginx:stable-alpine
+          ports:
+            - containerPort: 80
+          volumeMounts:
+            - name: nginx-conf
+              mountPath: /etc/nginx/conf.d/default.conf
+              subPath: default.conf
+      volumes:
+        - name: nginx-conf
+          configMap:
+            name: exposys-nginx-config
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: exposys-nginx
+  namespace: exposys
+spec:
+  type: LoadBalancer
+  ports:
+    - port: 80
+      targetPort: 80
+  selector:
+    app: exposys-nginx

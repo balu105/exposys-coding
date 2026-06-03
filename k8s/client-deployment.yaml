@@ -1,0 +1,38 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: exposys-client
+  namespace: exposys
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: exposys-client
+  template:
+    metadata:
+      labels:
+        app: exposys-client
+    spec:
+      containers:
+        - name: client
+          image: exposys/securecode-client:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 5173
+          resources:
+            requests:
+              memory: "256Mi"
+              cpu: "200m"
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: exposys-client
+  namespace: exposys
+spec:
+  ports:
+    - port: 80
+      targetPort: 5173
+  selector:
+    app: exposys-client

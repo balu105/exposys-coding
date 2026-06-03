@@ -1,0 +1,40 @@
+CREATE TABLE IF NOT EXISTS questions (
+    id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    title VARCHAR(500) NOT NULL,
+    slug VARCHAR(500) NOT NULL UNIQUE,
+    description TEXT,
+    constraints TEXT,
+    input_format TEXT,
+    output_format TEXT,
+    sample_input TEXT,
+    sample_output TEXT,
+    explanation TEXT,
+    hidden_test_cases LONGTEXT,
+    difficulty VARCHAR(20),
+    tags LONGTEXT,
+    time_limit_ms INT,
+    memory_limit_mb INT,
+    starter_code LONGTEXT,
+    is_active TINYINT(1) DEFAULT 1,
+    created_by VARCHAR(255),
+    created_at DATETIME,
+    updated_at DATETIME
+);
+
+CREATE TABLE IF NOT EXISTS submissions (
+    id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    question_id BIGINT,
+    user_id BIGINT,
+    language VARCHAR(255),
+    code LONGTEXT,
+    status VARCHAR(255),
+    passed_count INT,
+    failed_count INT,
+    total_count INT,
+    results_json LONGTEXT,
+    created_at DATETIME,
+    updated_at DATETIME,
+    INDEX idx_submissions_question (question_id),
+    INDEX idx_submissions_user (user_id),
+    FOREIGN KEY (question_id) REFERENCES questions(id) ON DELETE SET NULL
+);

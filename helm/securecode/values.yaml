@@ -1,0 +1,42 @@
+replicaCount: 2
+
+server:
+  image:
+    repository: "exposys/securecode-server"
+    tag: "latest"
+  service:
+    type: ClusterIP
+    port: 8080
+  resources:
+    requests:
+      cpu: "250m"
+      memory: "512Mi"
+    limits:
+      cpu: "500m"
+      memory: "1Gi"
+
+client:
+  image:
+    repository: "exposys/securecode-client"
+    tag: "latest"
+  service:
+    type: ClusterIP
+    port: 80
+  resources:
+    requests:
+      cpu: "100m"
+      memory: "256Mi"
+    limits:
+      cpu: "200m"
+      memory: "512Mi"
+
+mysql:
+  host: mysql
+  port: 3306
+
+redis:
+  host: redis
+  port: 6379
+
+piston:
+  url: http://piston:2000/api/v2

@@ -1,0 +1,25 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "securecode.fullname" . }}-client
+  labels:
+    app: {{ include "securecode.name" . }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: {{ include "securecode.name" . }}
+      component: client
+  template:
+    metadata:
+      labels:
+        app: {{ include "securecode.name" . }}
+        component: client
+    spec:
+      containers:
+        - name: client
+          image: "{{ .Values.client.image.repository }}:{{ .Values.client.image.tag }}"
+          ports:
+            - containerPort: 5173
+          resources:
+{{ toYaml .Values.client.resources | indent 12 }}

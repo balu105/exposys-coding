@@ -1,0 +1,32 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "securecode.fullname" . }}-server
+  labels:
+    app: {{ include "securecode.name" . }}
+spec:
+  replicas: {{ .Values.replicaCount }}
+  selector:
+    matchLabels:
+      app: {{ include "securecode.name" . }}
+      component: server
+  template:
+    metadata:
+      labels:
+        app: {{ include "securecode.name" . }}
+        component: server
+    spec:
+      containers:
+        - name: server
+          image: "{{ .Values.server.image.repository }}:{{ .Values.server.image.tag }}"
+          ports:
+            - containerPort: {{ .Values.server.service.port }}
+          env:
+            - name: SPRING_DATASOURCE_URL
+              value: jdbc:mysql://{{ .Values.mysql.host }}:{{ .Values.mysql.port }}/exposys_securecode
+            - name: SPRING_REDIS_HOST
+              value: {{ .Values.redis.host }}
+            - name: PISTON_API_URL
+              value: {{ .Values.piston.url }}
+          resources:
+{{ toYaml .Values.server.resources | indent 12 }}
