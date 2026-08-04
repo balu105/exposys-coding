@@ -1,11 +1,11 @@
-# SecureCode — Enterprise Placement & Talent Intelligence Platform
+# SecureCode — Secure Technical Assessment & AI-Proctored Examination Platform
 
-> **AI-Powered Campus Recruitment, Hiring, Assessment, and Interview Platform** by SecureCode.
+> **AI-Powered Candidate Assessment and Proctored Coding Examination Platform** by SecureCode.
 
 ---
 
 ## 🚀 Product Vision
-SecureCode is an enterprise-grade multi-tenant SaaS platform that streamlines the campus placement and hiring lifecycle. It consolidates the assessment power of HackerRank/Codility, the pipeline management of Greenhouse/Lever, and the talent intelligence of modern AI tools into a single unified ecosystem.
+SecureCode is an enterprise-grade SaaS platform that streamlines technical coding assessments. It consolidates the assessment power of HackerRank/Codility, secure compiler sandboxes, and dynamic AI-powered proctoring tools into a single unified ecosystem.
 
 ---
 
@@ -45,60 +45,38 @@ graph TD
 
 ## 👥 System Roles
 
-The platform is built on a modular multi-tenant architecture, separating access and data access layers based on user personas:
+The platform is designed with clear authorization boundaries separating administrative controls from candidate test environments:
 
-### 1. Super Administrator
-* **Scope**: Global platform control.
+### 1. Administrator
+* **Scope**: Assessment curation and test session management.
 * **Capabilities**:
-  - Provision and offboard College (academic) and Company (corporate) tenants.
-  - Monitor global system health, API gateway throughput, and worker queue depths.
-  - Audit global fraud reports and billing metrics.
+  - Author MCQ, True/False, and coding questions.
+  - Create and manage tests, assign candidates, and schedule test windows.
+  - Review technical code submissions, test execution results, and detailed proctoring violation logs.
 
-### 2. College & Academy (Academic Tenant)
-* **Scope**: Student lifecycle and placement preparation.
+### 2. Candidate
+* **Scope**: Secure candidate testing and assessments.
 * **Capabilities**:
-  - Onboard student profiles and manage academic batches.
-  - Set placement eligibility criteria (CGPA boundaries, backlog constraints).
-  - Author MCQ, SQL, and coding challenges for practice testing.
-  - Access academic progress charts and monitor student performance analytics.
-
-### 3. Company (Corporate Tenant)
-* **Scope**: Applicant screening and hiring pipeline.
-* **Capabilities**:
-  - Create job postings and schedule campus hiring drives.
-  - Track applicant stages via an interactive Kanban board (Applied, Screening, Test, Interview, Offered).
-  - Use the AI Matchmaker to compute compatibility scores between CV uploads and Job Descriptions.
-  - Review technical code evaluations and dynamic proctoring anomaly violation logs.
-
-### 4. Candidate / Student
-* **Scope**: Practice testing, assessments, and applications.
-* **Capabilities**:
-  - Setup resume profiles and extract skill metadata using the AI Parser.
-  - Solve assessments via the Monaco Code Editor.
-  - Track application statuses, calendar invites, and placement offers.
-  - View real-time standings on global contest leaderboards.
+  - Solve assessments via an intuitive, multi-stage IDE (MCQs first, then Coding).
+  - Write and execute code with real-time test case validation.
+  - View individual results, scores, and detailed breakdowns post-submission.
 
 ---
 
 ## 🌟 Core Features
 
 ### 1. Secure Code Sandbox
-* **Isolation**: Containers run with strict execution limits (256MB memory, 50% CPU, no network interfaces).
+* **Isolation**: Strict execution limits (256MB memory, 50% CPU, no network interfaces).
 * **Language Support**: Java, Python, JavaScript, Go, Rust, C, C++, and SQL.
-* **Fallback Executor**: Local runtime fallback handles execution if the Docker daemon goes offline.
+* **Fallback Executor**: Local runtime fallback handles execution if the execution daemon goes offline.
 
-### 2. AI Talent Intelligence
-* **Resume Parser**: Fast extraction of contact info, education, and technical skills from PDFs.
-* **Semantic Compatibility**: Computes keyword overlaps and semantic scores for applicant profiles.
-* **AI Question Generation**: Generates custom coding questions and test cases based on selected tags.
-
-### 3. Real-Time AI Proctoring
+### 2. Real-Time AI Proctoring
 * **Browser Proctoring**: Tracks page visibility blur, tab switches, and intercepts shortcuts (`F12`, `Ctrl+C/V`).
-* **Media Proctoring**: Utilizes MediaPipe for eye-tracking, face detection, and noise level thresholds.
-* **Live Feeds**: Pushes alerts instantly to recruiters via Socket.IO connections.
+* **Media Proctoring**: Utilizes face detection, eye-tracking, and noise level thresholds to prevent cheating.
+* **Live Feeds**: Pushes violation logs and suspicion scores instantly to administrators.
 
-### 4. Contest Leaderboards
-* **Scoring Engines**: Real-time standing tables calculated using ICPC rules (penalty minutes) or Codeforces rules (declining points).
+### 3. Contest Leaderboards
+* **Scoring Engines**: Real-time standing tables calculated dynamically based on candidate test submissions.
 
 ---
 
