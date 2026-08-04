@@ -80,7 +80,7 @@ CREATE TABLE IF NOT EXISTS leaderboard (
     id              CHAR(36)  NOT NULL DEFAULT (UUID()) PRIMARY KEY,
     contest_id      CHAR(36),
     user_id         CHAR(36),
-    rank            INT,
+    `rank`          INT,
     score           INT,
     penalty_minutes INT,
     problems_solved INT,
@@ -92,7 +92,7 @@ CREATE TABLE IF NOT EXISTS leaderboard (
     UNIQUE KEY uq_leaderboard (contest_id, user_id),
     FOREIGN KEY (contest_id) REFERENCES contests(id) ON DELETE CASCADE,
     FOREIGN KEY (user_id)    REFERENCES users(id)    ON DELETE CASCADE,
-    INDEX idx_leaderboard_rank (rank),
+    INDEX idx_leaderboard_rank (`rank`),
     INDEX idx_leaderboard_score (score DESC)
 );
 
@@ -313,6 +313,6 @@ CREATE TABLE IF NOT EXISTS user_badges (
 -- ============================================================
 -- INDEXES FOR PERFORMANCE
 -- ============================================================
-ALTER TABLE submissions ADD INDEX idx_sub_created (created_at DESC);
+ALTER TABLE submissions ADD INDEX idx_sub_created (submitted_at DESC);
 ALTER TABLE contest_submissions ADD INDEX idx_contest_sub_problem (problem_id);
 ALTER TABLE leaderboard ADD INDEX idx_leaderboard_updated (updated_at DESC);

@@ -13,21 +13,34 @@ import Redis from 'ioredis';
 import logger from './utils/logger.js';
 
 import { testPool }  from './config/db.js';
-import authRoutes    from './routes/auth.js';
-import candidateRoutes from './routes/candidate.js';
-import questionRoutes  from './routes/questions.js';
-import testRoutes      from './routes/tests.js';
-import submissionRoutes from './routes/submissions.js';
-import proctorRoutes   from './routes/proctor.js';
-import analyticsRoutes from './routes/analytics.js';
-import aiRoutes        from './routes/ai.js';
-import compilerRoutes  from './routes/compiler.js';
-import demoRoutes      from './routes/demo.js';
-import contestRoutes   from './routes/contests.js';
-import adminRoutes     from './routes/admin.js';
-import { initSubmissionQueue } from './services/submissionQueueService.js';
-import { setupQueueListeners, setupQueueProcessors } from './services/executionQueueService.js';
-import { verifyDockerAvailability } from './compiler/dockerService.js';
+import authRoutes    from './api/v1/auth.js';
+import candidateRoutes from './api/v1/candidate.js';
+import questionRoutes  from './api/v1/questions.js';
+import testRoutes      from './api/v1/tests.js';
+import submissionRoutes from './api/v1/submissions.js';
+import proctorRoutes   from './api/v1/proctor.js';
+import analyticsRoutes from './api/v1/analytics.js';
+import aiRoutes        from './api/v1/ai.js';
+import compilerRoutes  from './api/v1/compiler.js';
+import demoRoutes      from './api/v1/demo.js';
+import contestRoutes   from './api/v1/contests.js';
+import adminRoutes     from './api/v1/admin.js';
+import jobRoutes       from './api/v1/jobs.js';
+
+// Redesign domain routers
+import superAdminRoutes from './api/v1/super-admin.js';
+import collegeRoutes    from './api/v1/college.js';
+import placementRoutes  from './api/v1/placement.js';
+import facultyRoutes    from './api/v1/faculty.js';
+import companyRoutes    from './api/v1/company.js';
+import recruiterRoutes  from './api/v1/recruiter.js';
+import interviewerRoutes from './api/v1/interviewer.js';
+import studentRoutes    from './api/v1/student.js';
+import companyDrivesRoutes from './api/v1/company_drives.js';
+import collegeWorkspaceRoutes from './api/v1/college_workspace.js';
+import { initSubmissionQueue } from './queues/submissionQueueService.js';
+import { setupQueueListeners, setupQueueProcessors } from './queues/executionQueueService.js';
+import { verifyDockerAvailability } from './modules/compiler/dockerService.js';
 import { errorHandler } from './middlewares/errorHandler.js';
 import { generalLimiter } from './middlewares/rateLimiter.js';
 import { setupSocket } from './socket/proctorSocket.js';
@@ -97,7 +110,20 @@ app.use('/api/ai',         aiRoutes);
 app.use('/api/compiler',   compilerRoutes);
 app.use('/api/contests',   contestRoutes);
 app.use('/api/admin',      adminRoutes);
+app.use('/api/jobs',       jobRoutes);
 app.use('/api/demo',       demoRoutes);   // public — no auth needed
+
+// Redesign domain context routes
+app.use('/api/super-admin', superAdminRoutes);
+app.use('/api/college',     collegeRoutes);
+app.use('/api/placement',   placementRoutes);
+app.use('/api/faculty',     facultyRoutes);
+app.use('/api/company',     companyRoutes);
+app.use('/api/recruiter',   recruiterRoutes);
+app.use('/api/interviewer', interviewerRoutes);
+app.use('/api/student',     studentRoutes);
+app.use('/api/company-drives', companyDrivesRoutes);
+app.use('/api/college-workspace', collegeWorkspaceRoutes);
 
 // Health check
 app.get('/health', (_, res) => res.json({ status: 'ok', ts: new Date().toISOString() }));

@@ -151,7 +151,7 @@ export default function DemoIDE() {
           <div className="w-7 h-7 rounded-lg bg-blue-600 flex items-center justify-center">
             <Shield className="w-4 h-4 text-white" />
           </div>
-          <span className="text-xs font-bold text-white hidden sm:block">Exposys SecureCode</span>
+          <span className="text-xs font-bold text-white hidden sm:block">SecureCode</span>
           <span className="text-slate-500 text-xs hidden sm:block">•</span>
           <span className="text-xs text-slate-300 truncate max-w-48">{MOCK_TEST.title}</span>
         </div>

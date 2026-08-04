@@ -36,7 +36,7 @@ export default function TestHeader({
           </div>
           <div className="hidden min-w-0 sm:block text-left">
             <h1 className="text-sm font-extrabold tracking-tight text-slate-900 dark:text-white uppercase">
-              Exposys SecureCode
+              SecureCode
             </h1>
             <p className="truncate text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 mt-0.5">
               {title || 'Assessment Platform'}

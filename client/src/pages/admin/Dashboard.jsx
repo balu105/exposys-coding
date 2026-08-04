@@ -1,6 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
+import { useSelector } from 'react-redux';
+import { selectCurrentUser } from '../../redux/authSlice';
 import { analyticsAPI } from '../../services/api';
 import {
   Users,
@@ -13,6 +15,12 @@ import {
   Monitor,
   Activity,
   ShieldCheck,
+  Building,
+  Briefcase,
+  Coins,
+  Cpu,
+  Layers,
+  Settings,
 } from 'lucide-react';
 import {
   BarChart,
@@ -77,7 +85,7 @@ export default function AdminDashboard() {
   const stats = [
     { icon: Users, label: 'Total Candidates', value: data?.total_candidates, change: data?.candidate_growth, color: 'bg-blue-100 text-blue-600', to: '/admin/candidates', delay: 0.08 },
     { icon: ClipboardList, label: 'Active Tests', value: data?.active_tests, color: 'bg-cyan-100 text-cyan-700', to: '/admin/tests', delay: 0.12 },
-    { icon: BookOpen, label: 'Total Questions', value: data?.total_questions, color: 'bg-emerald-100 text-emerald-700', to: '/admin/questions', delay: 0.16 },
+    { icon: BookOpen, label: 'Total Questions', value: data?.total_questions, color: 'bg-emerald-100 text-emerald-700', to: '/admin/questions/coding', delay: 0.16 },
     { icon: AlertTriangle, label: 'Flagged Activities', value: data?.flagged_activities, color: 'bg-red-100 text-red-600', to: '/admin/reports', delay: 0.2 },
   ];
 
@@ -120,7 +128,7 @@ export default function AdminDashboard() {
           <p className="text-slate-500 text-sm mt-2">Live assessment operations, question quality, and proctoring health.</p>
         </div>
         <div className="flex gap-3">
-          <Link to="/admin/questions/new" className="btn-secondary text-sm">
+          <Link to="/admin/questions/coding/new" className="btn-secondary text-sm">
             <Plus className="w-4 h-4" /> Add Question
           </Link>
           <Link to="/admin/tests/create" className="btn-primary text-sm">
@@ -247,7 +255,7 @@ export default function AdminDashboard() {
           <div className="grid sm:grid-cols-2 gap-3">
             {[
               { to: '/admin/tests/create', icon: Plus, label: 'Create Test', caption: 'Build an assessment', color: 'text-blue-700 bg-blue-50 border-blue-100' },
-              { to: '/admin/questions/new', icon: BookOpen, label: 'Add Question', caption: 'Grow the bank', color: 'text-emerald-700 bg-emerald-50 border-emerald-100' },
+              { to: '/admin/questions/coding/new', icon: BookOpen, label: 'Add Question', caption: 'Grow the bank', color: 'text-emerald-700 bg-emerald-50 border-emerald-100' },
               { to: '/admin/monitor/live', icon: Monitor, label: 'Live Monitor', caption: 'Watch sessions', color: 'text-red-700 bg-red-50 border-red-100' },
               { to: '/admin/reports', icon: TrendingUp, label: 'View Reports', caption: 'Analyze results', color: 'text-cyan-700 bg-cyan-50 border-cyan-100' },
             ].map(({ to, icon: Icon, label, caption, color }) => (

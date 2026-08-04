@@ -46,8 +46,8 @@ export default function CandidateLayout() {
           </div>
           {sidebarOpen && (
             <div className="overflow-hidden">
-              <p className="text-xs font-bold text-primary-700 leading-none">EXPOSYS</p>
-              <p className="text-[10px] text-slate-400 mt-0.5">SecureCode</p>
+              <p className="text-xs font-bold text-primary-700 leading-none">SECURECODE</p>
+              <p className="text-[10px] text-slate-400 mt-0.5">Platform</p>
             </div>
           )}
         </div>

@@ -1,5 +1,5 @@
 import 'dotenv/config';
-import compilerService from './services/compilerService.js';
+import compilerService from './modules/compiler/compilerService.js';
 
 async function testCompiler() {
   console.log('--- Starting Compiler Diagnostic ---');

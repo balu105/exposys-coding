@@ -75,8 +75,7 @@ api.interceptors.response.use(
         }
       } catch {
         store.dispatch(logout());
-        toast.error('Session expired. Please login again.');
-        window.location.href = '/login';
+        window.dispatchEvent(new Event('session-expired'));
       }
     }
     return Promise.reject(err);
@@ -111,6 +110,7 @@ export const candidateAPI = {
   getDashboard:   ()     => api.get('/candidate/dashboard'),
   getMyTests:     ()     => api.get('/candidate/tests'),
   getTestDetails: (id)   => api.get(`/candidate/tests/${id}`),
+  submitMcq:      (testId, answers) => api.post(`/candidate/tests/${testId}/submit-mcq`, { answers }),
   getResults:     ()     => api.get('/candidate/results'),
   getResult:      (id)   => api.get(`/candidate/results/${id}`),
   getNotifications:()    => api.get('/candidate/notifications'),
@@ -167,4 +167,75 @@ export const aiAPI = {
   hint:    (data) => api.post('/ai/hint', data),
   explain: (data) => api.post('/ai/explain', data),
   detect:  (data) => api.post('/ai/detect', data),
+};
+
+export const jobsAPI = {
+  getAll:                 ()            => api.get('/jobs'),
+  getById:                (id)          => api.get(`/jobs/${id}`),
+  create:                 (data)        => api.post('/jobs', data),
+  update:                 (id, data)    => api.put(`/jobs/${id}`, data),
+  delete:                 (id)          => api.delete(`/jobs/${id}`),
+  apply:                  (id)          => api.post(`/jobs/${id}/apply`),
+  getApplications:        (id)          => api.get(`/jobs/${id}/applications`),
+  updateApplicationStatus:(appId, status) => api.put(`/jobs/applications/${appId}`, { status }),
+};
+
+export const adminAPI = {
+  getTenants:             ()            => api.get('/admin/tenants'),
+  createTenant:           (data)        => api.post('/admin/tenants', data),
+  deleteTenant:           (id)          => api.delete(`/admin/tenants/${id}`),
+};
+
+export const collegeAPI = {
+  getDepartments:    ()     => api.get('/college/departments'),
+  createDepartment:  (data) => api.post('/college/departments', data),
+  getFaculty:        ()     => api.get('/college/faculty'),
+  onboardFaculty:    (data) => api.post('/college/faculty', data),
+  getBatches:        ()     => api.get('/college/batches'),
+  createBatch:       (data) => api.post('/college/batches', data),
+  getAcademicYears:  ()     => api.get('/college/academic-years'),
+  createAcademicYear:(data) => api.post('/college/academic-years', data),
+  getSemesters:      ()     => api.get('/college/semesters'),
+  createSemester:    (data) => api.post('/college/semesters', data),
+};
+
+export const companyAPI = {
+  getProfile:        ()     => api.get('/company/profile'),
+  updateProfile:     (data) => api.put('/company/profile', data),
+  getInterviewers:   ()     => api.get('/company/interviewers'),
+  registerInterviewer:(data)=> api.post('/company/interviewers', data),
+};
+
+export const placementAPI = {
+  getDrives:         ()     => api.get('/placement/drives'),
+  createDrive:       (data) => api.post('/placement/drives', data),
+  getOffers:         ()     => api.get('/placement/offers'),
+};
+
+export const companyDrivesAPI = {
+  getDrives:           ()           => api.get('/company-drives/drives'),
+  createDrive:         (data)       => api.post('/company-drives/drives', data),
+  updateDrive:         (id, data)   => api.put(`/company-drives/drives/${id}`, data),
+  cloneDrive:          (id)         => api.post(`/company-drives/drives/${id}/clone`),
+  deleteDrive:         (id)         => api.delete(`/company-drives/drives/${id}`),
+  getWorkflow:         (id)         => api.get(`/company-drives/drives/${id}/workflow`),
+  updateWorkflow:      (id, rounds) => api.put(`/company-drives/drives/${id}/workflow`, { rounds }),
+  getResumeRules:      (id)         => api.get(`/company-drives/drives/${id}/resume-rules`),
+  updateResumeRules:   (id, rules)  => api.put(`/company-drives/drives/${id}/resume-rules`, rules),
+  getPipeline:         (id)         => api.get(`/company-drives/drives/${id}/pipeline`),
+  promoteCandidate:    (id, data)   => api.post(`/company-drives/drives/${id}/pipeline/promote`, data),
+  actionCandidate:     (id, data)   => api.post(`/company-drives/drives/${id}/pipeline/action`, data),
+  getOffers:           (id)         => api.get(`/company-drives/drives/${id}/offers`),
+  issueOffer:          (id, data)   => api.post(`/company-drives/drives/${id}/offers`, data),
+  getAnalytics:        (id)         => api.get(`/company-drives/drives/${id}/analytics`),
+};
+
+export const collegeWorkspaceAPI = {
+  getInvitations:      ()           => api.get('/college-workspace/invitations'),
+  updateInvitation:    (id, data)   => api.put(`/college-workspace/invitations/${id}`, data),
+  getEligibility:      (driveId)    => api.get(`/college-workspace/eligibility`, { params: { driveId } }),
+  overrideEligibility: (data)       => api.put(`/college-workspace/eligibility/override`, data),
+  getPractice:         ()           => api.get('/college-workspace/practice'),
+  createPractice:      (data)       => api.post('/college-workspace/practice', data),
+  getAnalytics:        ()           => api.get('/college-workspace/analytics'),
 };

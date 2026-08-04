@@ -8,6 +8,12 @@ import MinimalLayout   from './layouts/MinimalLayout';   // ← slim topbar for 
 import TestLayout      from './layouts/TestLayout';
 import AdminLayout     from './layouts/AdminLayout';
 
+// Common Alert UI States
+import OfflineAlert       from './components/common/OfflineAlert';
+import SlowNetworkNotice  from './components/common/SlowNetworkNotice';
+import SessionExpiredModal from './components/common/SessionExpiredModal';
+import PermissionDenied    from './components/common/PermissionDenied';
+
 // ── Public pages ─────────────────────────────────────────────
 import LandingPage     from './pages/landing/LandingPage';
 import LoginPage       from './pages/auth/LoginPage';
@@ -25,8 +31,10 @@ import ResultsPage     from './pages/candidate/Results';
 
 // ── Admin pages (require admin login) ────────────────────────
 import AdminDashboard  from './pages/admin/Dashboard';
-import QuestionBank    from './pages/admin/QuestionBank';
-import QuestionForm    from './pages/admin/QuestionForm';
+import CodingQuestionBank from './pages/admin/CodingQuestionBank';
+import MCQQuestionBank    from './pages/admin/MCQQuestionBank';
+import CodingQuestionForm from './pages/admin/CodingQuestionForm';
+import MCQQuestionForm    from './pages/admin/MCQQuestionForm';
 import TestManagement  from './pages/admin/TestManagement';
 import CreateTest      from './pages/admin/CreateTest';
 import CandidatesList  from './pages/admin/CandidatesList';
@@ -41,7 +49,8 @@ const PublicRoute = ({ children }) => {
   const isAuth = useSelector(selectIsAuth);
   const role   = useSelector(selectCurrentRole);
   if (isAuth) {
-    return <Navigate to={role === 'admin' ? '/admin/questions' : '/my-tests'} replace />;
+    const isAdmin = ['admin', 'super_admin', 'recruiter'].includes(role);
+    return <Navigate to={isAdmin ? '/admin/dashboard' : '/my-tests'} replace />;
   }
   return children;
 };
@@ -51,22 +60,26 @@ const CandidateRoute = ({ children }) => {
   const isAuth = useSelector(selectIsAuth);
   const role   = useSelector(selectCurrentRole);
   if (!isAuth) return <Navigate to="/login" replace />;
-  if (role === 'admin') return <Navigate to="/admin/dashboard" replace />;
+  if (['admin', 'super_admin', 'recruiter'].includes(role)) return <Navigate to="/admin/dashboard" replace />;
   return children;
 };
 
-// Protect admin routes — candidates visiting these go to /my-tests
+// Protect admin routes — candidates visiting these get PermissionDenied
 const AdminRoute = ({ children }) => {
   const isAuth = useSelector(selectIsAuth);
   const role   = useSelector(selectCurrentRole);
   if (!isAuth) return <Navigate to="/admin/login" replace />;
-  if (role !== 'admin') return <Navigate to="/my-tests" replace />;
+  if (!['admin', 'super_admin', 'recruiter'].includes(role)) return <PermissionDenied />;
   return children;
 };
 
 export default function App() {
   return (
-    <BrowserRouter>
+    <>
+      <OfflineAlert />
+      <SlowNetworkNotice />
+      <SessionExpiredModal />
+      <BrowserRouter>
       <Routes>
 
         {/* ── Public (landing, auth, demo) ─────────────────── */}
@@ -101,9 +114,13 @@ export default function App() {
         {/* ── Admin: fully isolated panel ───────────────────── */}
         <Route element={<AdminRoute><AdminLayout /></AdminRoute>}>
           <Route path="/admin/dashboard"         element={<AdminDashboard />} />
-          <Route path="/admin/questions"         element={<QuestionBank />} />
-          <Route path="/admin/questions/new"     element={<QuestionForm />} />
-          <Route path="/admin/questions/:id"     element={<QuestionForm />} />
+          <Route path="/admin/questions/coding"     element={<CodingQuestionBank />} />
+          <Route path="/admin/questions/coding/new" element={<CodingQuestionForm />} />
+          <Route path="/admin/questions/coding/:id" element={<CodingQuestionForm />} />
+          <Route path="/admin/questions/mcq"        element={<MCQQuestionBank />} />
+          <Route path="/admin/questions/mcq/new"    element={<MCQQuestionForm />} />
+          <Route path="/admin/questions/mcq/:id"    element={<MCQQuestionForm />} />
+          <Route path="/admin/questions"            element={<Navigate to="/admin/questions/coding" replace />} />
           <Route path="/admin/tests"             element={<TestManagement />} />
           <Route path="/admin/tests/create"      element={<CreateTest />} />
           <Route path="/admin/candidates"        element={<CandidatesList />} />
@@ -117,5 +134,6 @@ export default function App() {
 
       </Routes>
     </BrowserRouter>
+    </>
   );
 }

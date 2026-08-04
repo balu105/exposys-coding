@@ -15,7 +15,12 @@ const testSlice = createSlice({
     warnings:        0,
   },
   reducers: {
-    setCurrentTest:     (s, { payload }) => { s.currentTest = payload; s.timeRemaining = payload?.duration_minutes * 60 || 0; },
+    setCurrentTest:     (s, { payload }) => { 
+      s.currentTest = payload.test || payload; 
+      s.timeRemaining = payload.section_time_remaining !== undefined 
+        ? payload.section_time_remaining 
+        : ((payload.test || payload)?.duration_minutes * 60 || 0);
+    },
     setQuestion:        (s, { payload }) => { s.currentQuestion = payload; },
     setCode:            (s, { payload }) => { 
       if (!s.code[payload.questionId]) s.code[payload.questionId] = {};

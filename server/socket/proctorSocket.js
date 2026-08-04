@@ -1,4 +1,4 @@
-import { verifyAccessToken } from '../services/tokenService.js';
+import { verifyAccessToken } from '../security/tokenService.js';
 import { query } from '../config/db.js';
 
 /**

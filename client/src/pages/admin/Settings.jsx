@@ -5,7 +5,7 @@ export default function Settings() {
     <div className="space-y-6 max-w-2xl">
       <div>
         <h1 className="text-2xl font-display font-bold text-slate-900">Platform Settings</h1>
-        <p className="text-slate-500 text-sm mt-1">Configure Exposys SecureCode platform settings</p>
+        <p className="text-slate-500 text-sm mt-1">Configure SecureCode platform settings</p>
       </div>
       {[
         { icon: Shield, title: 'Proctoring Defaults', desc: 'Set default proctoring settings for new tests', fields: [
@@ -19,7 +19,7 @@ export default function Settings() {
           { label: 'Send result email automatically', type: 'toggle', default: true },
         ]},
         { icon: Database, title: 'Platform Info', desc: 'Platform details and branding', fields: [
-          { label: 'Platform Name', type: 'text', default: 'Exposys SecureCode' },
+          { label: 'Platform Name', type: 'text', default: 'SecureCode' },
           { label: 'Organization Name', type: 'text', default: 'Exposys Data Labs' },
           { label: 'Support Email', type: 'email', default: 'support@exposysdatalabs.com' },
         ]},

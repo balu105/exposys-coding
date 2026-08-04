@@ -1,6 +1,4 @@
-import dotenv from 'dotenv';
-dotenv.config();
-
+import 'dotenv/config';
 import { query } from './config/db.js';
 
 const addSessionsTable = async () => {
@@ -22,10 +20,22 @@ const addSessionsTable = async () => {
       )
     `);
 
-    await query('CREATE INDEX IF NOT EXISTS idx_sessions_user  ON sessions(user_id)');
-    await query('CREATE INDEX IF NOT EXISTS idx_sessions_admin ON sessions(admin_id)');
-    await query('CREATE INDEX IF NOT EXISTS idx_sessions_token ON sessions(session_token)');
-    await query('CREATE INDEX IF NOT EXISTS idx_sessions_active ON sessions(is_active)');
+    const createIndex = async (name, sql) => {
+      try {
+        await query(sql);
+      } catch (err) {
+        if (err.code === 'ER_DUP_KEYNAME' || err.errno === 1061) {
+          // Ignore duplicate index
+        } else {
+          throw err;
+        }
+      }
+    };
+
+    await createIndex('idx_sessions_user', 'CREATE INDEX idx_sessions_user ON sessions(user_id)');
+    await createIndex('idx_sessions_admin', 'CREATE INDEX idx_sessions_admin ON sessions(admin_id)');
+    await createIndex('idx_sessions_token', 'CREATE INDEX idx_sessions_token ON sessions(session_token)');
+    await createIndex('idx_sessions_active', 'CREATE INDEX idx_sessions_active ON sessions(is_active)');
 
     console.log('Sessions table added successfully');
   } catch (error) {

@@ -4,7 +4,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { testAPI, questionAPI } from '../../services/api';
 import Papa from 'papaparse';
 import * as XLSX from 'xlsx';
-import { Save, ArrowLeft, Clock, Users, Shield } from 'lucide-react';
+import { Save, ArrowLeft, Clock, Users, Shield, UploadCloud, FileText, Trash2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 
 const LANGUAGES = ['python', 'javascript', 'cpp', 'c', 'java'];
@@ -19,8 +19,9 @@ export default function CreateTest() {
     title: '', description: '', duration_minutes: 60,
     allowed_languages: ['python', 'javascript'],
     start_time: '', end_time: '', proctoring_enabled: true,
-    is_published: false, pass_score: 40, instructions: '',
+    is_published: true, pass_score: 40, instructions: '',
     question_ids: [], candidate_emails: '', candidate_csv: null,
+    mcq_duration_minutes: 0, coding_duration_minutes: 60,
   });
   const [fileName, setFileName] = useState('');
   const [parsing, setParsing] = useState(false);
@@ -32,7 +33,35 @@ export default function CreateTest() {
   const [invalidRows, setInvalidRows] = useState([]);
   const [previewRows, setPreviewRows] = useState([]);
   const processingRef = useRef({});
+  const [dragActive, setDragActive] = useState(false);
+
+  const handleDrag = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.type === "dragenter" || e.type === "dragover") {
+      setDragActive(true);
+    } else if (e.type === "dragleave") {
+      setDragActive(false);
+    }
+  };
+
+  const handleDrop = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setDragActive(false);
+    if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+      handleFileChange(e.dataTransfer.files[0]);
+    }
+  };
+
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
+  const updateSectionMinutes = (k, val) => {
+    setForm(f => {
+      const next = { ...f, [k]: val };
+      next.duration_minutes = (next.mcq_duration_minutes || 0) + (next.coding_duration_minutes || 0);
+      return next;
+    });
+  };
 
   // --- CSV/XLSX parsing and extraction -------------------------------------------------
   const EMAIL_HEADER_KEYS = new Set([
@@ -115,6 +144,16 @@ export default function CreateTest() {
           }
         }
 
+        // Fallback: search all values of this row for a valid email if no emailVal was found
+        if (!emailVal) {
+          for (const val of Object.values(row)) {
+            if (isValidEmail(val)) {
+              emailVal = val;
+              break;
+            }
+          }
+        }
+
         if (isValidEmail(emailVal)) {
           const lower = emailVal.trim().toLowerCase();
           if (!seen.has(lower)) {
@@ -167,7 +206,7 @@ export default function CreateTest() {
       console.log('Detected Headers:', Object.keys(json[0] || {}));
 
       const csv = Papa.unparse(json);
-      const csvFile = new File([csv], name.replace(/\.(xls|xlsx)$/i, '.csv'), { type: 'text/csv;charset=utf-8' });
+      const csvFile = new File([csv], file.name.replace(/\.(xls|xlsx)$/i, '.csv'), { type: 'text/csv;charset=utf-8' });
       setForm(f => ({ ...f, candidate_csv: csvFile }));
 
       const emails = [];
@@ -187,6 +226,17 @@ export default function CreateTest() {
             const nk = normalizeHeader(key);
             if (EMAIL_HEADER_KEYS.has(nk) || nk.includes('email')) { emailVal = row[key]; break; }
           }
+
+          // Fallback: search all values of this row for a valid email if no emailVal was found
+          if (!emailVal) {
+            for (const val of Object.values(row)) {
+              if (isValidEmail(val)) {
+                emailVal = val;
+                break;
+              }
+            }
+          }
+
           if (isValidEmail(emailVal)) {
             const lower = emailVal.trim().toLowerCase();
             if (!seen.has(lower)) { seen.add(lower); emails.push(lower); }
@@ -272,6 +322,26 @@ export default function CreateTest() {
     mutationFn: async (data) => {
         const payload = { ...data };
         delete payload.candidate_csv;
+        
+        // Format start_time and end_time to ISO format to avoid timezone shifting
+        if (payload.start_time) {
+          const d = new Date(payload.start_time);
+          if (!Number.isNaN(d.getTime())) {
+            payload.start_time = d.toISOString();
+          }
+        } else {
+          payload.start_time = null;
+        }
+        
+        if (payload.end_time) {
+          const d = new Date(payload.end_time);
+          if (!Number.isNaN(d.getTime())) {
+            payload.end_time = d.toISOString();
+          }
+        } else {
+          payload.end_time = null;
+        }
+
         const result = isEdit ? await testAPI.update(editId, payload) : await testAPI.create(payload);
       const testId = result.data?.test?.id ?? editId;
 
@@ -328,6 +398,8 @@ export default function CreateTest() {
         instructions: test.instructions || '',
         question_ids: questions.map(q => q.question_id || q.id),
         candidate_emails: '',
+        mcq_duration_minutes: test.mcq_duration_minutes || 0,
+        coding_duration_minutes: test.coding_duration_minutes || 60,
       });
     }
   }, [isEdit, editData]);
@@ -377,11 +449,20 @@ export default function CreateTest() {
           <h3 className="font-bold text-slate-800 text-sm uppercase tracking-wider text-primary-600 flex items-center gap-2">
             <Clock className="w-4 h-4" /> Timing & Scoring
           </h3>
-          <div className="grid grid-cols-3 gap-4">
+          <div className="grid grid-cols-4 gap-4">
             <div>
-              <label className="input-label">Duration (minutes)</label>
-              <input type="number" value={form.duration_minutes} onChange={e => set('duration_minutes', +e.target.value)}
-                min="15" max="360" className="input-field" />
+              <label className="input-label">Section 1: MCQ (mins)</label>
+              <input type="number" value={form.mcq_duration_minutes} onChange={e => updateSectionMinutes('mcq_duration_minutes', +e.target.value)}
+                min="0" max="180" className="input-field" />
+            </div>
+            <div>
+              <label className="input-label">Section 2: Coding (mins)</label>
+              <input type="number" value={form.coding_duration_minutes} onChange={e => updateSectionMinutes('coding_duration_minutes', +e.target.value)}
+                min="0" max="360" className="input-field" />
+            </div>
+            <div>
+              <label className="input-label">Total Duration (mins)</label>
+              <input type="number" value={form.duration_minutes} disabled className="input-field bg-slate-50 cursor-not-allowed text-slate-500 font-semibold" />
             </div>
             <div>
               <label className="input-label">Pass Score (%)</label>
@@ -445,51 +526,98 @@ export default function CreateTest() {
         </div>
 
         {/* Question Selection */}
-        <div className="glass-card p-6 space-y-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <h3 className="font-bold text-slate-800 text-sm uppercase tracking-wider text-primary-600">
-                Questions from Question Bank ({form.question_ids.length} selected)
-              </h3>
-              <p className="text-xs text-slate-400 mt-1">Only active questions from your question bank are available here</p>
-            </div>
+        <div className="glass-card p-6 space-y-6">
+          <h3 className="font-bold text-slate-800 text-sm uppercase tracking-wider text-primary-600 border-b border-slate-100 pb-3">
+            Question Selection
+          </h3>
+
+          {/* Debug Info */}
+          <div className="text-xs font-mono text-slate-500 bg-slate-50 p-2.5 rounded-lg border border-slate-100">
+            <strong>Debug Info:</strong> Loaded={(!qLoading).toString()} | Total={questions.length} | MCQs={questions.filter(q => q.type === 'mcq').length} | Codings={questions.filter(q => q.type === 'coding').length} | Types={JSON.stringify(Array.from(new Set(questions.map(q => q.type))))}
           </div>
+          
           {qLoading ? (
             <div className="text-center py-8 text-slate-400">
               <div className="spinner"></div>
               <p className="text-sm mt-2">Loading questions...</p>
             </div>
           ) : (
-          <div className="space-y-2 max-h-72 overflow-y-auto">
-            {questions.map(q => (
-              <div key={q.id} onClick={() => toggleQuestion(q.id)}
-                className={`flex items-center gap-3 p-3.5 rounded-xl border-2 cursor-pointer transition-all ${
-                  form.question_ids.includes(q.id)
-                    ? 'border-primary-400 bg-primary-50'
-                    : 'border-slate-200 hover:border-slate-300'
-                }`}>
-                <div className={`w-5 h-5 rounded border-2 flex items-center justify-center shrink-0 transition-all ${
-                  form.question_ids.includes(q.id) ? 'bg-primary-600 border-primary-600' : 'border-slate-300'
-                }`}>
-                  {form.question_ids.includes(q.id) && <span className="text-white text-xs">✓</span>}
+            <div className="space-y-6">
+              {/* MCQ Selection Group */}
+              <div className="space-y-3">
+                <div className="flex justify-between items-center">
+                  <h4 className="font-semibold text-slate-800 text-sm">
+                    Section 1: MCQ Questions ({form.question_ids.filter(id => questions.find(q => q.id === id)?.type === 'mcq').length} selected)
+                  </h4>
+                  <span className="text-xs text-slate-400">Select multiple-choice questions for Section 1</span>
                 </div>
-                <div className="flex-1 min-w-0">
-                  <p className="font-semibold text-slate-800 text-sm">{q.title}</p>
-                  <div className="flex items-center gap-2 mt-0.5">
-                    <span className={q.difficulty === 'easy' ? 'badge-easy' : q.difficulty === 'medium' ? 'badge-medium' : 'badge-hard'}>
-                      {q.difficulty}
-                    </span>
-                    <span className="text-xs text-slate-400">{q.time_limit_ms}ms</span>
-                  </div>
+                <div className="space-y-2 max-h-48 overflow-y-auto border border-slate-100 p-2 rounded-xl">
+                  {questions.filter(q => q.type === 'mcq').map(q => (
+                    <div key={q.id} onClick={() => toggleQuestion(q.id)}
+                      className={`flex items-center gap-3 p-3 rounded-xl border-2 cursor-pointer transition-all ${
+                        form.question_ids.includes(q.id)
+                          ? 'border-indigo-400 bg-indigo-50/40'
+                          : 'border-slate-100 hover:border-slate-200'
+                      }`}>
+                      <div className={`w-5 h-5 rounded border-2 flex items-center justify-center shrink-0 transition-all ${
+                        form.question_ids.includes(q.id) ? 'bg-indigo-600 border-indigo-600' : 'border-slate-300'
+                      }`}>
+                        {form.question_ids.includes(q.id) && <span className="text-white text-xs">✓</span>}
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <p className="font-semibold text-slate-850 text-xs">{q.title}</p>
+                        <p className="text-[10px] text-slate-450 truncate max-w-md">{q.description}</p>
+                      </div>
+                      <span className={q.difficulty === 'easy' ? 'badge-easy' : q.difficulty === 'medium' ? 'badge-medium' : 'badge-hard'}>
+                        {q.difficulty}
+                      </span>
+                    </div>
+                  ))}
+                  {questions.filter(q => q.type === 'mcq').length === 0 && (
+                    <p className="text-xs text-slate-400 text-center py-4">No MCQ questions found in the Question Bank.</p>
+                  )}
                 </div>
               </div>
-            ))}
-            {questions.length === 0 && (
-              <div className="text-center py-8 text-slate-400">
-                <p className="text-sm">No questions in question bank. <a href="/admin/questions/new" className="text-primary-600 font-medium">Add some first.</a></p>
+
+              {/* Coding Selection Group */}
+              <div className="space-y-3">
+                <div className="flex justify-between items-center">
+                  <h4 className="font-semibold text-slate-800 text-sm">
+                    Section 2: Coding Challenges ({form.question_ids.filter(id => questions.find(q => q.id === id)?.type === 'coding').length} selected)
+                  </h4>
+                  <span className="text-xs text-slate-400">Select coding challenges for Section 2</span>
+                </div>
+                <div className="space-y-2 max-h-48 overflow-y-auto border border-slate-100 p-2 rounded-xl">
+                  {questions.filter(q => q.type === 'coding').map(q => (
+                    <div key={q.id} onClick={() => toggleQuestion(q.id)}
+                      className={`flex items-center gap-3 p-3 rounded-xl border-2 cursor-pointer transition-all ${
+                        form.question_ids.includes(q.id)
+                          ? 'border-blue-400 bg-blue-50/40'
+                          : 'border-slate-100 hover:border-slate-200'
+                      }`}>
+                      <div className={`w-5 h-5 rounded border-2 flex items-center justify-center shrink-0 transition-all ${
+                        form.question_ids.includes(q.id) ? 'bg-blue-600 border-blue-600' : 'border-slate-300'
+                      }`}>
+                        {form.question_ids.includes(q.id) && <span className="text-white text-xs">✓</span>}
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <p className="font-semibold text-slate-850 text-xs">{q.title}</p>
+                        <p className="text-[10px] text-slate-450 truncate max-w-md">{q.description}</p>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className={q.difficulty === 'easy' ? 'badge-easy' : q.difficulty === 'medium' ? 'badge-medium' : 'badge-hard'}>
+                          {q.difficulty}
+                        </span>
+                        <span className="text-[10px] text-slate-400 font-mono">{q.time_limit_ms}ms</span>
+                      </div>
+                    </div>
+                  ))}
+                  {questions.filter(q => q.type === 'coding').length === 0 && (
+                    <p className="text-xs text-slate-400 text-center py-4">No Coding challenges found in the Question Bank.</p>
+                  )}
+                </div>
               </div>
-            )}
-          </div>
+            </div>
           )}
         </div>
 
@@ -498,34 +626,104 @@ export default function CreateTest() {
           <h3 className="font-bold text-slate-800 text-sm uppercase tracking-wider text-primary-600 flex items-center gap-2">
             <Users className="w-4 h-4" /> Assign Candidates (optional)
           </h3>
-          <div>
+          <div className="space-y-3">
             <label className="input-label">Candidate CSV / Excel Upload</label>
-            <input type="file" accept=".csv,.xls,.xlsx,text/csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-              onChange={e => handleFileChange(e.target.files?.[0])}
-              className="input-field" />
-            {fileName && (
-              <div className="flex items-center gap-3 mt-2">
-                <p className="text-xs text-slate-500">Selected file: {fileName}</p>
-                <button type="button" onClick={clearFile} className="text-xs text-red-500">Clear</button>
-                <button type="button" onClick={downloadInvalidCsv} className="text-xs text-slate-600">Download invalid rows</button>
-              </div>
-            )}
+            
+            <div 
+              onDragEnter={handleDrag}
+              onDragOver={handleDrag}
+              onDragLeave={handleDrag}
+              onDrop={handleDrop}
+              className={`relative border-2 border-dashed rounded-xl p-6 text-center transition-all duration-200 cursor-pointer ${
+                dragActive 
+                  ? 'border-indigo-500 bg-indigo-50/30 dark:bg-indigo-950/10' 
+                  : 'border-slate-300 dark:border-slate-800 hover:border-slate-400 dark:hover:border-slate-700 bg-white/50 dark:bg-slate-900/50'
+              }`}
+              onClick={() => document.getElementById('file-upload-input').click()}
+            >
+              <input 
+                id="file-upload-input"
+                type="file" 
+                accept=".csv,.xls,.xlsx,text/csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                onChange={e => handleFileChange(e.target.files?.[0])}
+                className="hidden" 
+              />
+              
+              {!fileName ? (
+                <div className="flex flex-col items-center justify-center space-y-2.5">
+                  <div className="w-12 h-12 rounded-xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-500 dark:text-slate-400">
+                    <UploadCloud className="w-6 h-6 text-indigo-650 dark:text-indigo-400" />
+                  </div>
+                  <div>
+                    <span className="font-semibold text-slate-700 dark:text-slate-300 text-sm">
+                      Drag and drop your candidate list here
+                    </span>
+                    <span className="text-slate-400 text-sm block mt-0.5">
+                      or click to browse files
+                    </span>
+                  </div>
+                  <span className="text-[10px] uppercase tracking-wider text-slate-450 dark:text-slate-400 font-bold bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-md">
+                    CSV, XLS, XLSX (Max 50MB)
+                  </span>
+                </div>
+              ) : (
+                <div className="flex flex-col items-center justify-center">
+                  <div className="flex items-center gap-3 bg-slate-100 dark:bg-slate-800/80 px-4 py-3 rounded-xl max-w-full">
+                    <div className="w-10 h-10 rounded-lg bg-indigo-500/10 text-indigo-500 flex items-center justify-center shrink-0">
+                      <FileText className="w-5 h-5" />
+                    </div>
+                    <div className="text-left min-w-0">
+                      <p className="text-xs font-semibold text-slate-750 dark:text-slate-350 truncate max-w-xs">{fileName}</p>
+                      <p className="text-[10px] text-slate-450">Ready to parse</p>
+                    </div>
+                    <button 
+                      type="button" 
+                      onClick={(e) => { e.stopPropagation(); clearFile(); }} 
+                      className="p-1.5 rounded-md hover:bg-red-500/10 text-slate-450 hover:text-red-500 transition-colors duration-150"
+                      title="Remove file"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+
+                  {invalidRows.length > 0 && (
+                    <button 
+                      type="button" 
+                      onClick={(e) => { e.stopPropagation(); downloadInvalidCsv(); }} 
+                      className="mt-3 text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 hover:underline flex items-center gap-1"
+                    >
+                      Download invalid rows ({invalidCount})
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+
             {parsing && (
               <div className="mt-3">
-                <div className="w-full bg-surface-100 rounded h-2 overflow-hidden">
-                  <div style={{ width: `${progress}%` }} className="bg-primary-500 h-2" />
+                <div className="w-full bg-slate-100 dark:bg-slate-800 rounded h-2 overflow-hidden">
+                  <div style={{ width: `${progress}%` }} className="bg-indigo-600 h-2 transition-all duration-300" />
                 </div>
-                <p className="text-xs text-slate-400 mt-2">Parsing... {progress}%</p>
+                <p className="text-xs text-slate-450 mt-2">Parsing... {progress}%</p>
               </div>
             )}
-            <div className="flex gap-3 mt-3 text-xs">
-              <div className="px-2 py-1 bg-surface-50 rounded">Total rows: <strong>{totalRows}</strong></div>
-              <div className="px-2 py-1 bg-surface-50 rounded">Emails: <strong>{extractedCount}</strong></div>
-              <div className="px-2 py-1 bg-surface-50 rounded">Invalid: <strong>{invalidCount}</strong></div>
-              <div className="px-2 py-1 bg-surface-50 rounded">Duplicates: <strong>{duplicateCount}</strong></div>
+
+            <div className="grid grid-cols-4 gap-2 text-center text-xs mt-3">
+              {[
+                { label: 'Total Rows', val: totalRows, color: 'text-slate-750 dark:text-slate-300' },
+                { label: 'Emails', val: extractedCount, color: 'text-emerald-600 dark:text-emerald-450' },
+                { label: 'Invalid', val: invalidCount, color: 'text-rose-600 dark:text-rose-455' },
+                { label: 'Duplicates', val: duplicateCount, color: 'text-amber-600 dark:text-amber-455' },
+              ].map(({ label, val, color }) => (
+                <div key={label} className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/50 dark:border-slate-800/40">
+                  <div className="text-[10px] text-slate-400 uppercase tracking-wider font-bold mb-0.5">{label}</div>
+                  <div className={`text-base font-extrabold ${color}`}>{val}</div>
+                </div>
+              ))}
             </div>
-            <p className="text-xs text-slate-400 mt-1.5">
-              Upload a CSV with candidate rows including <code>email</code> and optionally <code>college_name</code>.
+            
+            <p className="text-[11px] text-slate-400 mt-1.5">
+              Upload a candidate listing spreadsheet including <code>email</code> columns.
             </p>
           </div>
           

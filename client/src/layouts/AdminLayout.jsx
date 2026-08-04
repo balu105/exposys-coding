@@ -1,13 +1,13 @@
 import { Outlet, Link, useNavigate, useLocation } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
-import { logout, selectCurrentUser } from '../redux/authSlice';
+import { logout, selectCurrentUser, selectCurrentTenantType } from '../redux/authSlice';
 import { toggleSidebar, selectSidebarOpen } from '../redux/uiSlice';
 import { authAPI } from '../services/api';
 import toast from 'react-hot-toast';
 import {
   LayoutDashboard, BookOpen, ClipboardList,
   Users, Monitor, BarChart3, Settings, LogOut,
-  Menu, X, Shield, Bell, AlertTriangle
+  Menu, X, Shield, Bell, AlertTriangle, Code2
 } from 'lucide-react';
 
 const navGroups = [
@@ -21,7 +21,8 @@ const navGroups = [
   {
     label: 'Content',
     items: [
-      { to: '/admin/questions',   icon: BookOpen,         label: 'Question Bank' },
+      { to: '/admin/questions/coding', icon: Code2,            label: 'Coding Bank'   },
+      { to: '/admin/questions/mcq',    icon: BookOpen,         label: 'MCQ Bank'      },
       { to: '/admin/tests',       icon: ClipboardList,    label: 'Tests'         },
     ]
   },
@@ -54,6 +55,8 @@ export default function AdminLayout() {
     navigate('/admin/login');
   };
 
+  const activeNavGroups = navGroups;
+
   return (
     <div className="flex h-screen app-shell overflow-hidden">
       {/* Sidebar */}
@@ -69,15 +72,15 @@ export default function AdminLayout() {
           </div>
           {sidebarOpen && (
             <div>
-              <p className="text-xs font-extrabold text-slate-900 leading-none tracking-wide">EXPOSYS</p>
-              <p className="text-[10px] font-semibold text-slate-500 mt-0.5">SecureCode Admin</p>
+              <p className="text-xs font-extrabold text-slate-900 leading-none tracking-wide">SECURECODE</p>
+              <p className="text-[10px] font-semibold text-slate-500 mt-0.5">Admin Console</p>
             </div>
           )}
         </div>
 
         {/* Nav Groups */}
         <nav className="flex-1 overflow-y-auto p-3 space-y-4">
-          {navGroups.map((group) => (
+          {activeNavGroups.map((group) => (
             <div key={group.label}>
               {sidebarOpen && (
                 <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider px-3 mb-1">
@@ -86,7 +89,9 @@ export default function AdminLayout() {
               )}
               <div className="space-y-0.5">
                 {group.items.map(({ to, icon: Icon, label, badge }) => {
-                  const active = location.pathname.startsWith(to);
+                  const active = to.includes('?')
+                    ? (location.pathname === to.split('?')[0] && new URLSearchParams(location.search).get('tab') === new URLSearchParams(to.split('?')[1]).get('tab'))
+                    : (location.pathname.startsWith(to) && !to.includes('?'));
                   return (
                     <Link key={to} to={to}
                       className={`sidebar-item ${active ? 'active' : ''}`}
@@ -120,7 +125,7 @@ export default function AdminLayout() {
               </div>
               <div className="overflow-hidden">
                 <p className="text-xs font-semibold text-slate-700 truncate">{user?.full_name}</p>
-                <p className="text-[10px] text-slate-400">Super Admin</p>
+                <p className="text-[10px] text-slate-400 capitalize">{user?.role?.replace('_', ' ')}</p>
               </div>
             </div>
           )}
@@ -146,7 +151,7 @@ export default function AdminLayout() {
             </button>
             <div>
               <h1 className="text-sm font-extrabold text-slate-900">
-                {navGroups.flatMap(g => g.items).find(i => location.pathname.startsWith(i.to))?.label || 'Admin'}
+                {activeNavGroups.flatMap(g => g.items).find(i => location.pathname.startsWith(i.to))?.label || 'Admin'}
               </h1>
               <p className="text-xs font-semibold text-slate-500">Assessment operations</p>
             </div>

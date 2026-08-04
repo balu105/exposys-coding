@@ -11,9 +11,11 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 public class SecurityConfig {
 
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
+    private final TenantSecurityFilter tenantSecurityFilter;
 
-    public SecurityConfig(JwtAuthenticationFilter jwtAuthenticationFilter) {
+    public SecurityConfig(JwtAuthenticationFilter jwtAuthenticationFilter, TenantSecurityFilter tenantSecurityFilter) {
         this.jwtAuthenticationFilter = jwtAuthenticationFilter;
+        this.tenantSecurityFilter = tenantSecurityFilter;
     }
 
     @Bean
@@ -25,6 +27,7 @@ public class SecurityConfig {
                 .anyRequest().permitAll()
             )
             .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
+            .addFilterAfter(tenantSecurityFilter, JwtAuthenticationFilter.class)
             .httpBasic(Customizer.withDefaults());
 
         return http.build();

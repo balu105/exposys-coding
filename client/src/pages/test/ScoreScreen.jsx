@@ -9,6 +9,7 @@ import {
   RadialBarChart, RadialBar, ResponsiveContainer,
 } from 'recharts';
 import { candidateAPI } from '../../services/api';
+import SuccessAnimation from '../../components/common/SuccessAnimation';
 
 export default function ScoreScreen() {
   const { state } = useLocation();
@@ -51,6 +52,7 @@ export default function ScoreScreen() {
 
   return (
     <div className="min-h-screen bg-hero-gradient flex items-center justify-center p-4 relative overflow-hidden">
+      {isPassed && <SuccessAnimation />}
       {/* Background blobs */}
       <div className="absolute top-0 left-0 w-96 h-96 bg-blue-100 rounded-full opacity-20 blur-3xl -translate-x-1/2 -translate-y-1/2" />
       <div className="absolute bottom-0 right-0 w-96 h-96 bg-violet-100 rounded-full opacity-20 blur-3xl translate-x-1/2 translate-y-1/2" />
@@ -67,7 +69,7 @@ export default function ScoreScreen() {
           {/* Header */}
           <div className="text-center mb-8">
             <div className="inline-flex items-center gap-2 mb-4 px-3 py-1 bg-slate-100 rounded-full text-xs font-semibold text-slate-500">
-              <Shield className="w-3.5 h-3.5" /> Exposys SecureCode
+              <Shield className="w-3.5 h-3.5" /> SecureCode
             </div>
             <h1 className="text-2xl font-display font-bold text-slate-900">{testTitle}</h1>
             <p className="text-slate-400 text-sm mt-1">Assessment Complete</p>

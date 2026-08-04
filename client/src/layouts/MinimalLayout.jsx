@@ -1,4 +1,4 @@
-import { Outlet, useNavigate } from 'react-router-dom';
+import { Outlet, useNavigate, Link } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { logout, selectCurrentUser } from '../redux/authSlice';
 import { authAPI } from '../services/api';
@@ -21,12 +21,17 @@ export default function MinimalLayout() {
     <div className="min-h-screen bg-slate-50 dark:bg-[#070b14] flex flex-col">
       {/* Slim top bar */}
       <header className="h-14 bg-white/90 dark:bg-slate-950/90 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 shadow-sm flex items-center justify-between px-6 shrink-0">
-        <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-lg bg-blue-violet flex items-center justify-center">
-            <Shield className="w-4 h-4 text-white" />
+        <div className="flex items-center gap-6">
+          <Link to="/my-tests" className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-lg bg-blue-violet flex items-center justify-center">
+              <Shield className="w-4 h-4 text-white" />
+            </div>
+            <span className="font-bold text-slate-800 dark:text-slate-100 text-sm"><span className="text-primary-600">SecureCode</span></span>
+          </Link>
+          <div className="flex items-center gap-4 border-l border-slate-200 dark:border-slate-800 pl-4">
+            <Link to="/my-tests" className="text-xs font-bold text-slate-650 dark:text-slate-300 hover:text-primary-600 transition-colors">My Tests</Link>
+            <Link to="/results" className="text-xs font-bold text-slate-650 dark:text-slate-300 hover:text-primary-600 transition-colors">My Results</Link>
           </div>
-          <span className="font-bold text-slate-800 dark:text-slate-100 text-sm">Exposys <span className="text-primary-600">SecureCode</span></span>
-          <Code2 className="w-3.5 h-3.5 text-slate-400 dark:text-slate-600 ml-1" />
         </div>
         <div className="flex items-center gap-4">
           <div className="hidden sm:flex items-center gap-2">

@@ -22,6 +22,7 @@ Register-EngineEvent PowerShell.Exiting -Action { Stop-DevProcesses } | Out-Null
 Write-Host 'Starting Exposys SecureCode backend on http://localhost:5000 ...'
 $script:serverJob = Start-Job -Name exposys-backend -ArgumentList $serverDir,$serverLog,$serverErr -ScriptBlock {
   param($serverDir, $serverLog, $serverErr)
+  $env:PATH = "d:\EXPOSYS CODING\temp\node-bin;" + $env:PATH
   Set-Location $serverDir
   node index.js 1>> $serverLog 2>> $serverErr
 }
@@ -29,6 +30,7 @@ $script:serverJob = Start-Job -Name exposys-backend -ArgumentList $serverDir,$se
 Write-Host 'Starting Exposys SecureCode frontend on http://localhost:5173 ...'
 $script:clientJob = Start-Job -Name exposys-frontend -ArgumentList $clientDir,$clientLog,$clientErr -ScriptBlock {
   param($clientDir, $clientLog, $clientErr)
+  $env:PATH = "d:\EXPOSYS CODING\temp\node-bin;" + $env:PATH
   Set-Location $clientDir
   npm.cmd run dev -- --host 127.0.0.1 --port 5173 1>> $clientLog 2>> $clientErr
 }

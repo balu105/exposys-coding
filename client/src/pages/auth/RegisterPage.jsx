@@ -9,6 +9,12 @@ const STEPS = ['Personal Info', 'Account Setup', 'Education'];
 
 // Field declared outside component to satisfy react-hooks/static-components rule
 function Field({ id, label, icon: Icon, type = 'text', placeholder, value, onChange, error, extra }) {
+  const borderStyle = error
+    ? 'border-red-400 focus:ring-red-100/50 focus:border-red-400'
+    : value
+      ? 'border-emerald-500 focus:ring-emerald-100/50 focus:border-emerald-500'
+      : 'border-slate-200';
+
   return (
     <div>
       <label className="input-label">{label}</label>
@@ -16,7 +22,7 @@ function Field({ id, label, icon: Icon, type = 'text', placeholder, value, onCha
         <Icon className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
         <input id={id} type={type} placeholder={placeholder} value={value}
           onChange={onChange}
-          className={`input-field pl-10 ${error ? 'border-red-400' : ''} ${extra || ''}`}
+          className={`input-field pl-10 transition duration-150 ${borderStyle} ${extra || ''}`}
         />
       </div>
       {error && <p className="input-error">{error}</p>}
@@ -35,7 +41,49 @@ export default function RegisterPage() {
     full_name: '', email: '', phone: '', password: '', confirm_password: '', college_name: '',
   });
 
-  const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
+  const validateOnChange = (k, v, currentForm) => {
+    setErrors(prev => {
+      const next = { ...prev };
+      if (k === 'full_name') {
+        if (!v.trim()) next.full_name = 'Full name is required';
+        else delete next.full_name;
+      }
+      if (k === 'email') {
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) next.email = 'Valid email required';
+        else delete next.email;
+      }
+      if (k === 'phone') {
+        if (!/^\d{10}$/.test(v)) next.phone = 'Valid 10-digit phone required';
+        else delete next.phone;
+      }
+      if (k === 'password') {
+        if (v.length < 8) next.password = 'Minimum 8 characters';
+        else delete next.password;
+        if (currentForm.confirm_password && v !== currentForm.confirm_password) {
+          next.confirm_password = 'Passwords do not match';
+        } else {
+          delete next.confirm_password;
+        }
+      }
+      if (k === 'confirm_password') {
+        if (v !== currentForm.password) next.confirm_password = 'Passwords do not match';
+        else delete next.confirm_password;
+      }
+      if (k === 'college_name') {
+        if (!v.trim()) next.college_name = 'College name is required';
+        else delete next.college_name;
+      }
+      return next;
+    });
+  };
+
+  const set = (k, v) => {
+    setForm(f => {
+      const nextForm = { ...f, [k]: v };
+      validateOnChange(k, v, nextForm);
+      return nextForm;
+    });
+  };
 
   const validateStep = () => {
     const e = {};
@@ -56,6 +104,19 @@ export default function RegisterPage() {
   };
 
   const handleNext = () => { if (validateStep()) setStep(s => s + 1); };
+
+  const isStepValid = () => {
+    if (step === 0) {
+      return form.full_name && form.email && form.phone && !errors.full_name && !errors.email && !errors.phone;
+    }
+    if (step === 1) {
+      return form.password && form.confirm_password && !errors.password && !errors.confirm_password;
+    }
+    if (step === 2) {
+      return form.college_name && !errors.college_name;
+    }
+    return false;
+  };
 
   const handleSubmit = async () => {
     if (!validateStep()) return;
@@ -86,7 +147,7 @@ export default function RegisterPage() {
             <div className="w-10 h-10 rounded-xl bg-blue-violet flex items-center justify-center">
               <Shield className="w-5 h-5 text-white" />
             </div>
-            <span className="text-lg font-bold text-gradient-blue">Exposys SecureCode</span>
+            <span className="text-lg font-bold text-gradient-blue">SecureCode</span>
           </Link>
           <h1 className="text-3xl font-display font-bold text-slate-900">Create your account</h1>
           <p className="text-slate-500 mt-2 text-sm">Join thousands of candidates on the platform</p>
@@ -123,7 +184,7 @@ export default function RegisterPage() {
                   <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
                   <input id="reg-password" type={showPass ? 'text' : 'password'} placeholder="Min. 8 characters" value={form.password}
                     onChange={e => set('password', e.target.value)}
-                    className={`input-field pl-10 pr-10 ${errors.password ? 'border-red-400' : ''}`}
+                    className={`input-field pl-10 pr-10 transition duration-150 ${errors.password ? 'border-red-400 focus:ring-red-100/50' : form.password ? 'border-emerald-500 focus:ring-emerald-100/50 focus:border-emerald-500' : 'border-slate-200'}`}
                   />
                   <button type="button" onClick={() => setShowPass(!showPass)} className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400">
                     {showPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -137,7 +198,7 @@ export default function RegisterPage() {
                   <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
                   <input id="reg-confirm" type={showPass ? 'text' : 'password'} placeholder="Re-enter password" value={form.confirm_password}
                     onChange={e => set('confirm_password', e.target.value)}
-                    className={`input-field pl-10 ${errors.confirm_password ? 'border-red-400' : ''}`}
+                    className={`input-field pl-10 transition duration-150 ${errors.confirm_password ? 'border-red-400 focus:ring-red-100/50' : form.confirm_password ? 'border-emerald-500 focus:ring-emerald-100/50 focus:border-emerald-500' : 'border-slate-200'}`}
                   />
                 </div>
                 {errors.confirm_password && <p className="input-error">{errors.confirm_password}</p>}
@@ -168,11 +229,11 @@ export default function RegisterPage() {
               <button onClick={() => setStep(s => s - 1)} className="btn-secondary flex-1 justify-center">Back</button>
             )}
             {step < STEPS.length - 1 ? (
-              <button id="reg-next" onClick={handleNext} className="btn-primary flex-1 justify-center">
+              <button id="reg-next" onClick={handleNext} disabled={!isStepValid()} className={`btn-primary flex-1 justify-center transition duration-150 ${!isStepValid() ? 'opacity-50 cursor-not-allowed bg-slate-400 hover:bg-slate-400 active:bg-slate-400' : ''}`}>
                 Next <ArrowRight className="w-4 h-4" />
               </button>
             ) : (
-              <button id="reg-submit" onClick={handleSubmit} disabled={loading} className="btn-primary flex-1 justify-center">
+              <button id="reg-submit" onClick={handleSubmit} disabled={!isStepValid() || loading} className={`btn-primary flex-1 justify-center transition duration-150 ${(!isStepValid() || loading) ? 'opacity-50 cursor-not-allowed bg-slate-400 hover:bg-slate-400 active:bg-slate-400' : ''}`}>
                 {loading ? <span className="spinner" /> : <><ArrowRight className="w-4 h-4" /> Create Account</>}
               </button>
             )}

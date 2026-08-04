@@ -284,108 +284,221 @@ export default function ConsolePanel({
                 exit={{ opacity: 0, y: -5 }}
                 className="space-y-4"
               >
-                {/* List of executed test case buttons */}
-                {testCases.length > 0 ? (
-                  <div className="space-y-4 text-left">
-                    <div className="flex flex-wrap items-center gap-2 py-1">
-                      {testCases.map((result, idx) => (
-                        <button
-                          key={idx}
-                          onClick={() => setSelectedCaseIdx(idx)}
-                          className={`flex items-center gap-1.5 px-4 py-2 text-sm font-medium rounded-lg border transition-all duration-200 outline-none ${
-                            selectedCaseIdx === idx
-                              ? 'bg-blue-600 border-blue-600 text-white shadow-md'
-                              : 'bg-transparent border-slate-800 hover:bg-slate-800 text-slate-300'
-                          }`}
-                        >
-                          <span className={selectedCaseIdx === idx ? 'text-white' : (result.passed ? 'text-emerald-450' : 'text-red-400')}>
-                            {result.passed ? '✓' : '✗'}
-                          </span>
-                          <span>Test {idx + 1}</span>
-                        </button>
-                      ))}
-                    </div>
+                {(() => {
+                  const compileError = output?.compile_output || 
+                                       (output?.status === 'compile_error' ? (output.stderr || output.error || 'Compilation failed') : null) ||
+                                       (testCases.length > 0 && testCases[0]?.status === 'compile_error' ? testCases[0].error_message : null);
 
-                    {/* Test Case Details */}
-                    {testCases[selectedCaseIdx] && (
-                      <div className="space-y-4">
+                  const runtimeError = output?.status === 'runtime_error' ? (output.stderr || output.error || 'Runtime error occurred') : null;
+                  const isTimeLimitExceeded = output?.status === 'time_limit_exceeded';
+                  const isMemoryLimitExceeded = output?.status === 'memory_limit_exceeded';
+                  const generalError = output?.error && !output?.status ? output.error : null;
+
+                  if (compileError) {
+                    return (
+                      <div className="space-y-4 text-left">
+                        <div className="p-5 bg-rose-950/15 border border-rose-900/35 rounded-2xl">
+                          <div className="flex items-center gap-3 text-rose-400 mb-2">
+                            <XCircle className="h-6 w-6 text-rose-500" />
+                            <h3 className="text-base font-extrabold uppercase tracking-wider">Compilation Error</h3>
+                          </div>
+                          <p className="text-xs text-rose-300 font-semibold mb-3">
+                            Your code failed to compile. Please check your syntax, formatting, and imports.
+                          </p>
+                          <pre className="p-4 bg-[#050811] rounded-xl text-rose-250 font-mono text-xs overflow-x-auto border border-rose-900/20 max-h-[250px] custom-scrollbar select-text">
+                            {compileError}
+                          </pre>
+                        </div>
+                      </div>
+                    );
+                  }
+
+                  if (runtimeError) {
+                    return (
+                      <div className="space-y-4 text-left">
+                        <div className="p-5 bg-red-950/15 border border-red-900/35 rounded-2xl">
+                          <div className="flex items-center gap-3 text-red-400 mb-2">
+                            <XCircle className="h-6 w-6 text-red-500" />
+                            <h3 className="text-base font-extrabold uppercase tracking-wider">Runtime Error</h3>
+                          </div>
+                          <p className="text-xs text-red-300 font-semibold mb-3">
+                            An error occurred while executing your program at runtime.
+                          </p>
+                          <pre className="p-4 bg-[#050811] rounded-xl text-rose-250 font-mono text-xs overflow-x-auto border border-red-900/20 max-h-[250px] custom-scrollbar select-text">
+                            {runtimeError}
+                          </pre>
+                        </div>
+                      </div>
+                    );
+                  }
+
+                  if (isTimeLimitExceeded) {
+                    return (
+                      <div className="space-y-4 text-left">
+                        <div className="p-5 bg-amber-955/15 border border-amber-900/35 rounded-2xl">
+                          <div className="flex items-center gap-3 text-amber-400 mb-2">
+                            <Clock className="h-6 w-6 text-amber-500" />
+                            <h3 className="text-base font-extrabold uppercase tracking-wider">Time Limit Exceeded</h3>
+                          </div>
+                          <p className="text-xs text-amber-300 font-semibold mb-3">
+                            Your program exceeded the allowed execution time limit.
+                          </p>
+                          <pre className="p-4 bg-[#050811] rounded-xl text-amber-250 font-mono text-xs overflow-x-auto border border-amber-900/20 max-h-[250px] custom-scrollbar">
+                            {output?.stderr || output?.error || 'Execution timeout.'}
+                          </pre>
+                        </div>
+                      </div>
+                    );
+                  }
+
+                  if (isMemoryLimitExceeded) {
+                    return (
+                      <div className="space-y-4 text-left">
+                        <div className="p-5 bg-amber-955/15 border border-amber-900/35 rounded-2xl">
+                          <div className="flex items-center gap-3 text-amber-400 mb-2">
+                            <Cpu className="h-6 w-6 text-amber-500" />
+                            <h3 className="text-base font-extrabold uppercase tracking-wider">Memory Limit Exceeded</h3>
+                          </div>
+                          <p className="text-xs text-amber-300 font-semibold mb-3">
+                            Your program exceeded the allowed memory usage limit.
+                          </p>
+                          <pre className="p-4 bg-[#050811] rounded-xl text-amber-250 font-mono text-xs overflow-x-auto border border-amber-900/20 max-h-[250px] custom-scrollbar">
+                            {output?.stderr || output?.error || 'Execution out of memory.'}
+                          </pre>
+                        </div>
+                      </div>
+                    );
+                  }
+
+                  if (generalError) {
+                    return (
+                      <div className="space-y-4 text-left">
+                        <div className="p-5 bg-red-955/15 border border-red-900/35 rounded-2xl">
+                          <div className="flex items-center gap-3 text-red-400 mb-2">
+                            <XCircle className="h-6 w-6 text-red-500" />
+                            <h3 className="text-base font-extrabold uppercase tracking-wider">Execution Error</h3>
+                          </div>
+                          <p className="text-xs text-red-300 font-semibold mb-3">
+                            The compiler/runner encountered an error:
+                          </p>
+                          <pre className="p-4 bg-[#050811] rounded-xl text-red-250 font-mono text-xs overflow-x-auto border border-red-900/20 max-h-[250px] custom-scrollbar select-text">
+                            {generalError}
+                          </pre>
+                        </div>
+                      </div>
+                    );
+                  }
+
+                  // Normal execution results
+                  if (testCases.length > 0) {
+                    return (
+                      <div className="space-y-4 text-left">
+                        <div className="flex flex-wrap items-center gap-2 py-1">
+                          {testCases.map((result, idx) => (
+                            <button
+                              key={idx}
+                              onClick={() => setSelectedCaseIdx(idx)}
+                              className={`flex items-center gap-1.5 px-4 py-2 text-sm font-medium rounded-lg border transition-all duration-200 outline-none ${
+                                selectedCaseIdx === idx
+                                  ? 'bg-blue-600 border-blue-600 text-white shadow-md'
+                                  : 'bg-transparent border-slate-800 hover:bg-slate-800 text-slate-300'
+                              }`}
+                            >
+                              <span className={selectedCaseIdx === idx ? 'text-white' : (result.passed ? 'text-emerald-450' : 'text-red-450')}>
+                                {result.passed ? '✓' : '✗'}
+                              </span>
+                              <span>Test {idx + 1}</span>
+                            </button>
+                          ))}
+                        </div>
+
+                        {/* Test Case Details */}
+                        {testCases[selectedCaseIdx] && (
+                          <div className="space-y-4">
+                            {/* Input */}
+                            <div>
+                              <span className="text-[10px] font-extrabold text-slate-500 uppercase block mb-1">Input</span>
+                              <pre className="p-4 bg-[#0e131f] border border-slate-800/80 rounded-xl text-[#4ade80] font-mono text-xs overflow-x-auto select-text">
+                                {testCases[selectedCaseIdx].is_hidden ? '****' : testCases[selectedCaseIdx].input || '(No input)'}
+                              </pre>
+                            </div>
+
+                            {/* Your Output */}
+                            <div>
+                              <span className="text-[10px] font-extrabold text-slate-550 uppercase block mb-1">Your Output</span>
+                              <pre className="p-4 bg-[#0e131f] border border-slate-800/80 rounded-xl text-[#4ade80] font-mono text-xs overflow-x-auto select-text">
+                                {testCases[selectedCaseIdx].is_hidden ? '****' : testCases[selectedCaseIdx].actual_output || '(No output)'}
+                              </pre>
+                            </div>
+
+                            {/* Expected Output */}
+                            <div>
+                              <span className="text-[10px] font-extrabold text-slate-550 uppercase block mb-1">Expected Output</span>
+                              <pre className="p-4 bg-[#0e131f] border border-slate-800/80 rounded-xl text-[#4ade80] font-mono text-xs overflow-x-auto select-text">
+                                {testCases[selectedCaseIdx].is_hidden ? '****' : testCases[selectedCaseIdx].expected_output || '(No expected output)'}
+                              </pre>
+                            </div>
+
+                            {/* Errors Details */}
+                            {testCases[selectedCaseIdx].error_message && (
+                              <div className="mt-2">
+                                <span className="text-[10px] font-extrabold text-rose-500 uppercase block mb-1">Error Details</span>
+                                <pre className="p-4 bg-red-950/20 border border-red-900/35 rounded-xl text-rose-200 font-mono text-xs overflow-x-auto select-text">
+                                  {testCases[selectedCaseIdx].error_message}
+                                </pre>
+                              </div>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  }
+
+                  if (output?.sampleTest) {
+                    return (
+                      <div className="space-y-4 text-left">
+                        <div className="flex flex-wrap items-center gap-2 py-1">
+                          <button className="flex items-center gap-1.5 px-4 py-2 text-xs font-bold rounded-xl bg-indigo-650 border border-indigo-500 text-white shadow-md">
+                            <span className={output.sampleTest.passed ? 'text-emerald-400' : 'text-red-400'}>
+                              {output.sampleTest.passed ? '✓' : '✗'}
+                            </span>
+                            <span>Sample test case</span>
+                          </button>
+                        </div>
+
                         {/* Input */}
                         <div>
                           <span className="text-[10px] font-extrabold text-slate-500 uppercase block mb-1">Input</span>
-                          <pre className="p-4 bg-[#0e131f] border border-slate-800/80 rounded-xl text-[#4ade80] font-mono text-xs overflow-x-auto">
-                            {testCases[selectedCaseIdx].is_hidden ? '****' : testCases[selectedCaseIdx].input || '(No input)'}
+                          <pre className="p-4 bg-[#0e131f] border border-slate-800/80 rounded-xl text-[#4ade80] font-mono text-xs overflow-x-auto select-text">
+                            {question?.sample_input || '(No input)'}
                           </pre>
                         </div>
 
-                        {/* Your Output */}
+                        {/* Actual Output */}
                         <div>
                           <span className="text-[10px] font-extrabold text-slate-550 uppercase block mb-1">Your Output</span>
-                          <pre className="p-4 bg-[#0e131f] border border-slate-800/80 rounded-xl text-[#4ade80] font-mono text-xs overflow-x-auto">
-                            {testCases[selectedCaseIdx].is_hidden ? '****' : testCases[selectedCaseIdx].actual_output || '(No output)'}
+                          <pre className="p-4 bg-[#0e131f] border border-slate-800/80 rounded-xl text-[#4ade80] font-mono text-xs overflow-x-auto select-text">
+                            {output.sampleTest.actual || '(No output)'}
                           </pre>
                         </div>
 
                         {/* Expected Output */}
                         <div>
                           <span className="text-[10px] font-extrabold text-slate-550 uppercase block mb-1">Expected Output</span>
-                          <pre className="p-4 bg-[#0e131f] border border-slate-800/80 rounded-xl text-[#4ade80] font-mono text-xs overflow-x-auto">
-                            {testCases[selectedCaseIdx].is_hidden ? '****' : testCases[selectedCaseIdx].expected_output || '(No expected output)'}
+                          <pre className="p-4 bg-[#0e131f] border border-slate-800/80 rounded-xl text-[#4ade80] font-mono text-xs overflow-x-auto select-text">
+                            {output.sampleTest.expected || '(No expected output)'}
                           </pre>
                         </div>
-
-                        {/* Errors Details */}
-                        {testCases[selectedCaseIdx].error_message && (
-                          <div className="mt-2">
-                            <span className="text-[10px] font-extrabold text-rose-500 uppercase block mb-1">Error Details</span>
-                            <pre className="p-4 bg-red-950/20 border border-red-900/35 rounded-xl text-rose-200 font-mono text-xs overflow-x-auto">
-                              {testCases[selectedCaseIdx].error_message}
-                            </pre>
-                          </div>
-                        )}
                       </div>
-                    )}
-                  </div>
-                ) : output?.sampleTest ? (
-                  /* Single sample test execution details */
-                  <div className="space-y-4 text-left">
-                    <div className="flex flex-wrap items-center gap-2 py-1">
-                      <button className="flex items-center gap-1.5 px-4 py-2 text-xs font-bold rounded-xl bg-indigo-650 border border-indigo-500 text-white shadow-md">
-                        <span className={output.sampleTest.passed ? 'text-emerald-400' : 'text-red-400'}>
-                          {output.sampleTest.passed ? '✓' : '✗'}
-                        </span>
-                        <span>Sample test case</span>
-                      </button>
-                    </div>
+                    );
+                  }
 
-                    {/* Input */}
-                    <div>
-                      <span className="text-[10px] font-extrabold text-slate-500 uppercase block mb-1">Input</span>
-                      <pre className="p-4 bg-[#0e131f] border border-slate-800/80 rounded-xl text-[#4ade80] font-mono text-xs overflow-x-auto">
-                        {question?.sample_input || '(No input)'}
-                      </pre>
+                  return (
+                    <div className="py-12 text-center text-slate-500 border border-dashed border-slate-800 rounded-xl font-bold">
+                      No run history available. Compile your solution first.
                     </div>
-
-                    {/* Actual Output */}
-                    <div>
-                      <span className="text-[10px] font-extrabold text-slate-550 uppercase block mb-1">Your Output</span>
-                      <pre className="p-4 bg-[#0e131f] border border-slate-800/80 rounded-xl text-[#4ade80] font-mono text-xs overflow-x-auto">
-                        {output.sampleTest.actual || '(No output)'}
-                      </pre>
-                    </div>
-
-                    {/* Expected Output */}
-                    <div>
-                      <span className="text-[10px] font-extrabold text-slate-550 uppercase block mb-1">Expected Output</span>
-                      <pre className="p-4 bg-[#0e131f] border border-slate-800/80 rounded-xl text-[#4ade80] font-mono text-xs overflow-x-auto">
-                        {output.sampleTest.expected || '(No expected output)'}
-                      </pre>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="py-12 text-center text-slate-500 border border-dashed border-slate-800 rounded-xl font-bold">
-                    No run history available. Compile your solution first.
-                  </div>
-                )}
+                  );
+                })()}
               </motion.div>
             )}
           </AnimatePresence>

@@ -5,6 +5,8 @@ import org.springframework.lang.NonNull;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
@@ -14,6 +16,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.util.Collections;
+import java.util.List;
 
 @Component
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
@@ -30,10 +33,26 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             String token = auth.substring(7).trim();
             try {
                 Claims claims = jwtUtil.parseClaims(token);
-                // prefer explicit userId claim, fall back to subject
-                Object uid = claims.get("userId");
-                String principal = uid != null ? String.valueOf(uid) : claims.getSubject();
-                Authentication a = new UsernamePasswordAuthenticationToken(principal, null, Collections.emptyList());
+                
+                Object uid = claims.get("id");
+                if (uid == null) uid = claims.get("userId");
+                String principalId = uid != null ? String.valueOf(uid) : claims.getSubject();
+
+                String email = claims.get("email", String.class);
+                if (email == null) email = claims.getSubject();
+
+                String role = claims.get("role", String.class);
+                if (role == null) role = "student";
+
+                String tenantId = claims.get("tenant_id", String.class);
+
+                UserPrincipal principal = new UserPrincipal(principalId, email, role, tenantId);
+
+                List<GrantedAuthority> authorities = Collections.singletonList(
+                    new SimpleGrantedAuthority("ROLE_" + role.toUpperCase())
+                );
+
+                Authentication a = new UsernamePasswordAuthenticationToken(principal, null, authorities);
                 SecurityContextHolder.getContext().setAuthentication(a);
             } catch (Exception e) {
                 // invalid token -> no auth set

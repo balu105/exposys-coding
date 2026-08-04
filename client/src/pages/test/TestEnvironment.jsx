@@ -1,7 +1,7 @@
 import { useState, useRef, useCallback, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { AnimatePresence, motion } from 'framer-motion';
 import toast from 'react-hot-toast';
 import { io } from 'socket.io-client';
@@ -33,6 +33,7 @@ import MainLayout from '../../components/layout/MainLayout';
 import TestHeader from '../../components/layout/TestHeader';
 import LeftProblemPanel from '../../components/layout/LeftProblemPanel';
 import CenterEditorPanel from '../../components/layout/CenterEditorPanel';
+import McqSectionPanel from '../../components/layout/McqSectionPanel';
 
 
 const STARTER_CODE = {
@@ -47,6 +48,8 @@ export default function TestEnvironment() {
   const { testId } = useParams();
   const navigate = useNavigate();
   const dispatch = useDispatch();
+  const queryClient = useQueryClient();
+  
   const user = useSelector(selectCurrentUser);
   const code = useSelector(selectCode);
   const language = useSelector(selectLanguage);
@@ -60,7 +63,26 @@ export default function TestEnvironment() {
   const [showSubmitModal, setShowSubmitModal] = useState(false);
   const [customInput, setCustomInput] = useState('');
   const [backendOnline, setBackendOnline] = useState(true);
+  
+  // MCQ States
+  const [mcqAnswers, setMcqAnswers] = useState(() => {
+    try {
+      const saved = localStorage.getItem(`exposys_mcq_answers_${testId}`);
+      return saved ? JSON.parse(saved) : {};
+    } catch {
+      return {};
+    }
+  });
+  const [mcqSelectedIdx, setMcqSelectedIdx] = useState(0);
+  const [showMcqSubmitModal, setShowMcqSubmitModal] = useState(false);
+  const [isSubmittingMcq, setIsSubmittingMcq] = useState(false);
+
   const socketRef = useRef(null);
+
+  // Sync MCQ answers to localStorage
+  useEffect(() => {
+    localStorage.setItem(`exposys_mcq_answers_${testId}`, JSON.stringify(mcqAnswers));
+  }, [mcqAnswers, testId]);
 
   const { data: testData, isLoading } = useQuery({
     queryKey: ['test', testId],
@@ -120,7 +142,7 @@ export default function TestEnvironment() {
 
   useEffect(() => {
     if (testData?.test) {
-      dispatch(setCurrentTest(testData.test));
+      dispatch(setCurrentTest({ test: testData.test, section_time_remaining: testData.section_time_remaining }));
       dispatch(resetWarnings());
     }
   }, [testData, dispatch]);
@@ -177,11 +199,43 @@ export default function TestEnvironment() {
     }
   }, [testId, code, language, dispatch, navigate, test, questions.length]);
 
+  const handleMcqSubmit = useCallback(async () => {
+    setIsSubmittingMcq(true);
+    try {
+      const formattedAnswers = Object.entries(mcqAnswers).map(([qid, selectedOption]) => ({
+        questionId: qid,
+        selectedOption
+      }));
+      await candidateAPI.submitMcq(testId, formattedAnswers);
+      localStorage.removeItem(`exposys_mcq_answers_${testId}`);
+      toast.success('MCQ Section submitted successfully!');
+      dispatch(setQuestion(0));
+      queryClient.invalidateQueries(['test', testId]);
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to submit MCQ answers');
+    } finally {
+      setIsSubmittingMcq(false);
+      setShowMcqSubmitModal(false);
+    }
+  }, [testId, mcqAnswers, dispatch, queryClient]);
+
+  const handleOptionSelect = (qid, optionIdx) => {
+    setMcqAnswers(prev => ({
+      ...prev,
+      [qid]: optionIdx
+    }));
+  };
+
   useAutoSave({ testId, questionId, userId: user?.id });
   const { formatted: timeDisplay } = useTimer({
     onExpire: () => {
-      toast.error('⏰ Time is up! Auto-submitting your test.');
-      handleFinalSubmit();
+      if (testData?.current_section === 'mcq') {
+        toast.error('⏰ MCQ Section time is up! Auto-submitting.');
+        handleMcqSubmit();
+      } else {
+        toast.error('⏰ Time is up! Auto-submitting your test.');
+        handleFinalSubmit();
+      }
     },
   });
 
@@ -320,44 +374,98 @@ export default function TestEnvironment() {
         onSubmitTest={() => setShowSubmitModal(true)}
       />
 
-      <div className="mx-auto grid w-full max-w-[2000px] gap-6 px-6 py-6 min-h-[calc(100vh-64px)] lg:grid-cols-[320px_minmax(0,1fr)] overflow-hidden">
-        {/* Left Panel */}
-        <div className="min-h-0 flex flex-col overflow-hidden">
-          <LeftProblemPanel
-            question={question}
-            tab={tab}
-            setTab={(value) => setTab(value)}
-            questions={questions}
-            qIndex={qIndex}
-            onQuestionChange={(index) => dispatch(setQuestion(index))}
-            output={output}
-          />
-        </div>
+      {testData?.current_section === 'mcq' ? (
+        <McqSectionPanel
+          questions={questions}
+          answers={mcqAnswers}
+          selectedIdx={mcqSelectedIdx}
+          setSelectedIdx={setMcqSelectedIdx}
+          onOptionSelect={handleOptionSelect}
+          onSubmitSection={() => setShowMcqSubmitModal(true)}
+          isSubmitting={isSubmittingMcq}
+        />
+      ) : (
+        <div className="mx-auto grid w-full max-w-[2000px] gap-6 px-6 py-6 min-h-[calc(100vh-64px)] lg:grid-cols-[320px_minmax(0,1fr)] overflow-hidden">
+          {/* Left Panel */}
+          <div className="min-h-0 flex flex-col overflow-hidden">
+            <LeftProblemPanel
+              question={question}
+              tab={tab}
+              setTab={(value) => setTab(value)}
+              questions={questions}
+              qIndex={qIndex}
+              onQuestionChange={(index) => dispatch(setQuestion(index))}
+              output={output}
+            />
+          </div>
 
-        {/* Center Panel */}
-        <div className="min-h-0 flex flex-col overflow-hidden">
-          <CenterEditorPanel
-            code={currentCode}
-            language={language}
-            onCodeChange={handleCodeChange}
-            onLanguageChange={handleLanguageChange}
-            onRun={handleRun}
-            onSubmitQuestion={handleSubmitQuestion}
-            onFullscreen={() => document.documentElement.requestFullscreen?.()}
-            isRunning={isRunning}
-            isSubmitting={submitting}
-            sampleAvailable={!!question?.sample_input}
-            output={output}
-            question={question}
-            questionId={questionId}
-            customInput={customInput}
-            setCustomInput={setCustomInput}
-          />
+          {/* Center Panel */}
+          <div className="min-h-0 flex flex-col overflow-hidden">
+            <CenterEditorPanel
+              code={currentCode}
+              language={language}
+              onCodeChange={handleCodeChange}
+              onLanguageChange={handleLanguageChange}
+              onRun={handleRun}
+              onSubmitQuestion={handleSubmitQuestion}
+              onFullscreen={() => document.documentElement.requestFullscreen?.()}
+              isRunning={isRunning}
+              isSubmitting={submitting}
+              sampleAvailable={!!question?.sample_input}
+              output={output}
+              question={question}
+              questionId={questionId}
+              customInput={customInput}
+              setCustomInput={setCustomInput}
+            />
+          </div>
         </div>
-
-      </div>
+      )}
 
       <AnimatePresence>
+        {showMcqSubmitModal && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
+          >
+            <motion.div
+              initial={{ y: 24, opacity: 0 }}
+              animate={{ y: 0, opacity: 1 }}
+              exit={{ y: 24, opacity: 0 }}
+              className="premium-card w-full max-w-xl !p-8 bg-slate-950 dark:bg-slate-950 border border-slate-800 shadow-2xl relative overflow-hidden"
+            >
+              <div className="text-center">
+                <div className="mb-6 inline-flex h-14 w-14 items-center justify-center rounded-xl bg-gradient-to-br from-blue-600 to-indigo-600 text-white shadow-lg shadow-blue-500/20">
+                  <span className="text-xl font-bold">✓</span>
+                </div>
+                <h3 className="text-2xl font-extrabold text-white tracking-tight">Submit MCQ answers?</h3>
+                <p className="mt-3 text-sm text-slate-450 leading-relaxed font-semibold">
+                  You are about to submit your answers for Section 1 (MCQ) and proceed to Section 2 (Coding). Once submitted, you cannot modify your MCQ answers or return to this section.
+                </p>
+              </div>
+              <div className="mt-8 grid gap-4 sm:grid-cols-2">
+                <button
+                  type="button"
+                  onClick={() => setShowMcqSubmitModal(false)}
+                  className="btn-secondary w-full justify-center text-white border-slate-800 hover:bg-slate-900"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={handleMcqSubmit}
+                  disabled={isSubmittingMcq}
+                  className="btn-primary w-full justify-center"
+                >
+                  {isSubmittingMcq ? 'Submitting...' : 'Confirm Submit'}
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+
         {showSubmitModal && (
           <motion.div
             initial={{ opacity: 0 }}
