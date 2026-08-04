@@ -1,11 +1,11 @@
-# Exposys SecureCode — Enterprise Placement & Talent Intelligence Platform
+# SecureCode — Enterprise Placement & Talent Intelligence Platform
 
-> **AI-Powered Campus Recruitment, Hiring, Assessment, and Interview Platform** by Exposys Data Labs.
+> **AI-Powered Campus Recruitment, Hiring, Assessment, and Interview Platform** by SecureCode.
 
 ---
 
 ## 🚀 Product Vision
-Exposys SecureCode is an enterprise-grade multi-tenant SaaS platform that streamlines the campus placement and hiring lifecycle. It consolidates the assessment power of HackerRank/Codility, the pipeline management of Greenhouse/Lever, and the talent intelligence of modern AI tools into a single unified ecosystem.
+SecureCode is an enterprise-grade multi-tenant SaaS platform that streamlines the campus placement and hiring lifecycle. It consolidates the assessment power of HackerRank/Codility, the pipeline management of Greenhouse/Lever, and the talent intelligence of modern AI tools into a single unified ecosystem.
 
 ---
 
@@ -106,7 +106,7 @@ powershell -ExecutionPolicy Bypass -File .\start-dev.ps1
 
 ### Admin Portal
 * **URL**: `http://localhost:5173/admin/login`
-* **Email**: `admin@exposysdatalabs.com`
+* **Email**: `admin@securecode.com`
 * **Password**: `Admin@123`
 
 ### Candidate Account
