@@ -9,6 +9,40 @@ SecureCode is an enterprise-grade multi-tenant SaaS platform that streamlines th
 
 ---
 
+## 🏗️ System Architecture & Workflow
+
+```mermaid
+graph TD
+    classDef client fill:#e0f2fe,stroke:#0369a1,stroke-width:2px;
+    classDef server fill:#fef9c3,stroke:#a16207,stroke-width:2px;
+    classDef db fill:#dcfce7,stroke:#15803d,stroke-width:2px;
+    classDef sandbox fill:#f3e8ff,stroke:#6b21a8,stroke-width:2px;
+
+    Candidate["Candidate / Student"]:::client
+    Admin["Tenant / Super Admin"]:::client
+
+    ViteApp["Vite Frontend (React, TanStack Query)"]:::client
+
+    ExpressAPI["NodeJS Express REST API Gateway"]:::server
+    ProctorService["Real-time AI Proctoring (Socket.IO, MediaPipe)"]:::server
+    MySQL["MySQL Database (Multi-Tenant Schema)"]:::db
+    Compiler["Compiler Sandbox (OneCompiler API / Local OS Executor)"]:::sandbox
+
+    %% Interactions
+    Candidate -->|Interacts with Test / IDE| ViteApp
+    Admin -->|Manages Tests / Analytics| ViteApp
+
+    ViteApp -->|REST Requests & JWT Auth| ExpressAPI
+    ViteApp -->|Live Feed / Violation Signals| ProctorService
+
+    ExpressAPI -->|Read/Write Operations| MySQL
+    ExpressAPI -->|Sends Candidate Code to Evaluate| Compiler
+    ProctorService -->|Saves Warning Violations| MySQL
+    Compiler -->|Returns Output & Verdicts| ExpressAPI
+```
+
+---
+
 ## 👥 System Roles
 
 The platform is built on a modular multi-tenant architecture, separating access and data access layers based on user personas:
