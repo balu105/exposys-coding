@@ -110,25 +110,31 @@ CREATE INDEX IF NOT EXISTS idx_questions_search ON questions USING GIN(to_tsvect
 -- 4. TESTS
 -- ============================================================
 CREATE TABLE IF NOT EXISTS tests (
-    id                  UUID          NOT NULL DEFAULT uuid_generate_v4() PRIMARY KEY,
-    title               VARCHAR(500)  NOT NULL,
-    description         TEXT,
-    duration_minutes    INTEGER       NOT NULL DEFAULT 60,
-    allowed_languages   JSONB         DEFAULT '["python","javascript","java","cpp","c"]'::jsonb,
-    start_time          TIMESTAMP,
-    end_time            TIMESTAMP,
-    proctoring_enabled  BOOLEAN       DEFAULT TRUE,
-    is_published        BOOLEAN       DEFAULT FALSE,
-    max_score           INTEGER       DEFAULT 100,
-    pass_score          INTEGER       DEFAULT 40,
-    instructions        TEXT,
-    created_by          UUID          REFERENCES admins(id) ON DELETE SET NULL,
-    created_at          TIMESTAMP     DEFAULT CURRENT_TIMESTAMP,
-    updated_at          TIMESTAMP     DEFAULT CURRENT_TIMESTAMP
+    id                      UUID          NOT NULL DEFAULT uuid_generate_v4() PRIMARY KEY,
+    title                   VARCHAR(500)  NOT NULL,
+    description             TEXT,
+    duration_minutes        INTEGER       NOT NULL DEFAULT 60,
+    allowed_languages       JSONB         DEFAULT '["python","javascript","java","cpp","c"]'::jsonb,
+    start_time              TIMESTAMP,
+    end_time                TIMESTAMP,
+    proctoring_enabled      BOOLEAN       DEFAULT TRUE,
+    is_published            BOOLEAN       DEFAULT FALSE,
+    max_score               INTEGER       DEFAULT 100,
+    pass_score              INTEGER       DEFAULT 40,
+    instructions            TEXT,
+    mcq_duration_minutes    INTEGER       DEFAULT 0,
+    coding_duration_minutes INTEGER       DEFAULT 0,
+    created_by              UUID          REFERENCES admins(id) ON DELETE SET NULL,
+    created_at              TIMESTAMP     DEFAULT CURRENT_TIMESTAMP,
+    updated_at              TIMESTAMP     DEFAULT CURRENT_TIMESTAMP
 );
 
 CREATE INDEX IF NOT EXISTS idx_tests_start_time ON tests(start_time);
 CREATE INDEX IF NOT EXISTS idx_tests_published  ON tests(is_published);
+
+-- Idempotency check: add columns in case the table existed before
+ALTER TABLE tests ADD COLUMN IF NOT EXISTS mcq_duration_minutes INTEGER DEFAULT 0;
+ALTER TABLE tests ADD COLUMN IF NOT EXISTS coding_duration_minutes INTEGER DEFAULT 0;
 
 -- ============================================================
 -- 5. TEST_QUESTIONS (Many-to-Many)

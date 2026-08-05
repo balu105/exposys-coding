@@ -101,6 +101,9 @@ const translateMySQLToPostgres = (sql) => {
   // Replace standard date interval query
   res = res.replace(/DATE_SUB\(NOW\(\),\s*INTERVAL\s*(\d+)\s*DAY\)/gi, "NOW() - INTERVAL '$1 days'");
   
+  // Translate INSERT IGNORE INTO to INSERT INTO ... ON CONFLICT DO NOTHING
+  res = res.replace(/INSERT IGNORE INTO\s+([a-zA-Z0-9_]+)\s*\(([^)]+)\)\s*VALUES\s*\(([^)]+)\)/gi, "INSERT INTO $1 ($2) VALUES ($3) ON CONFLICT DO NOTHING");
+  
   // Translate duplicate key upsert clauses to Postgres conflict clauses
   if (res.includes('ON DUPLICATE KEY UPDATE')) {
     if (res.includes('leaderboard')) {
