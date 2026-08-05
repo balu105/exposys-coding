@@ -157,7 +157,7 @@ CREATE TABLE IF NOT EXISTS test_assignments (
     id                  UUID        NOT NULL DEFAULT uuid_generate_v4() PRIMARY KEY,
     test_id             UUID        REFERENCES tests(id) ON DELETE CASCADE,
     user_id             UUID        REFERENCES users(id) ON DELETE CASCADE,
-    status              VARCHAR(30) DEFAULT 'pending',
+    status              VARCHAR(50) DEFAULT 'pending',
     started_at          TIMESTAMP,
     completed_at        TIMESTAMP,
     final_score         INTEGER,
@@ -165,13 +165,21 @@ CREATE TABLE IF NOT EXISTS test_assignments (
     assigned_at         TIMESTAMP   DEFAULT CURRENT_TIMESTAMP,
     current_section     VARCHAR(30) DEFAULT 'mcq',
     section_started_at  TIMESTAMP,
+    mcq_order           JSONB,
+    coding_order        JSONB,
     CONSTRAINT uq_test_user UNIQUE (test_id, user_id),
-    CONSTRAINT chk_asgn_status CHECK (status IN ('pending','in_progress','completed','terminated','absent'))
+    CONSTRAINT chk_asgn_status CHECK (status IN ('assigned','pending','in_progress','completed','terminated','absent'))
 );
 
 CREATE INDEX IF NOT EXISTS idx_test_assignments_test   ON test_assignments(test_id);
 CREATE INDEX IF NOT EXISTS idx_test_assignments_user   ON test_assignments(user_id);
 CREATE INDEX IF NOT EXISTS idx_test_assignments_status ON test_assignments(status);
+
+-- Idempotency check: add columns and adjust check constraints for existing tables
+ALTER TABLE test_assignments ADD COLUMN IF NOT EXISTS mcq_order JSONB;
+ALTER TABLE test_assignments ADD COLUMN IF NOT EXISTS coding_order JSONB;
+ALTER TABLE test_assignments DROP CONSTRAINT IF EXISTS chk_asgn_status;
+ALTER TABLE test_assignments ADD CONSTRAINT chk_asgn_status CHECK (status IN ('assigned','pending','in_progress','completed','terminated','absent'));
 
 -- ============================================================
 -- 7. SUBMISSIONS

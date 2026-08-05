@@ -143,7 +143,7 @@ export const getTestDetails = async (req, res, next) => {
       codingOrder.length !== currentCodingIds.length || 
       !codingOrder.every(id => currentCodingIds.includes(id));
 
-    if (asgn.status === 'pending' || mcqMismatch || codingMismatch) {
+    if (asgn.status === 'assigned' || asgn.status === 'pending' || mcqMismatch || codingMismatch) {
       let shuffledMcqIds = mcqOrder;
       if (mcqMismatch) {
         shuffledMcqIds = shuffleArray(currentMcqIds);
@@ -153,11 +153,11 @@ export const getTestDetails = async (req, res, next) => {
         shuffledCodingIds = shuffleArray(currentCodingIds);
       }
       
-      const nextStatus = asgn.status === 'pending' ? 'in_progress' : asgn.status;
+      const nextStatus = (asgn.status === 'assigned' || asgn.status === 'pending') ? 'in_progress' : asgn.status;
       const nextStartedAt = asgn.started_at || new Date();
       // Determine initial section: MCQ first if present, otherwise Coding
       let nextSection = asgn.current_section;
-      if (asgn.status === 'pending') {
+      if (asgn.status === 'assigned' || asgn.status === 'pending') {
         nextSection = shuffledMcqIds.length > 0 ? 'mcq' : 'coding';
       } else if (shuffledMcqIds.length > 0 && asgn.current_section === 'coding' && mcqOrder.length === 0) {
         nextSection = 'mcq';
