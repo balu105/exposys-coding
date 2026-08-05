@@ -1,0 +1,40 @@
+# Render Blueprint Specification for SecureCode Backend (Free Tier)
+# Deploy using: https://dashboard.render.com/blueprints
+
+services:
+  - type: web
+    name: securecode-api
+    runtime: node
+    # Use the free plan for zero-cost hosting
+    plan: free
+    # Install dependencies on the server directory
+    buildCommand: npm install --prefix server
+    # Run PostgreSQL schema migrations/initialization before launching the app
+    releaseCommand: npm --prefix server run db:init-postgres
+    # Start command for the Node REST API
+    startCommand: npm --prefix server start
+    envVars:
+      - key: NODE_ENV
+        value: production
+      # Paste your Neon PostgreSQL connection string here during Render setup
+      - key: DATABASE_URL
+        sync: false
+      # Disable Redis queues to keep the hosting completely free of cost
+      - key: ENABLE_REDIS
+        value: "false"
+      # Set OneCompiler as the execution engine for cloud compiler safety
+      - key: EXECUTION_ENGINE
+        value: onecompiler
+      # Paste your OneCompiler API key here during Render setup (from onecompiler.com)
+      - key: ONECOMPILER_API_KEY
+        sync: false
+      # Automatically generate strong, secure random keys for JWTs & cookies
+      - key: JWT_SECRET
+        generateValue: true
+      - key: JWT_REFRESH_SECRET
+        generateValue: true
+      - key: COOKIE_SECRET
+        generateValue: true
+      # CORS client allowed origin (set to '*' or paste your Vercel frontend URL)
+      - key: CLIENT_URL
+        value: "*"

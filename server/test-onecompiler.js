@@ -1,5 +1,5 @@
 import 'dotenv/config';
-import { runAgainstTestCases } from './compiler/onecompiler.js';
+import { runAgainstTestCases } from './modules/compiler/onecompiler.js';
 
 const code = `import java.util.Scanner;
 public class Main {

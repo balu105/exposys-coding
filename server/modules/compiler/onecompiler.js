@@ -5,7 +5,7 @@
  */
 
 import axios from 'axios';
-import { AppError } from '../middlewares/errorHandler.js';
+import { AppError } from '../../middlewares/errorHandler.js';
 import { getLanguageId, isLanguageSupported } from './languages.js';
 
 const ONECOMPILER_API_URL = process.env.ONECOMPILER_API_URL || 'https://api.onecompiler.com/v1';

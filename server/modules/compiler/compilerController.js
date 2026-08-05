@@ -4,13 +4,17 @@ import { AppError } from '../../middlewares/errorHandler.js';
 export const getCompilerStatus = async (req, res, next) => {
   try {
     let health = 'healthy';
-    let message = 'Self-hosted Docker execution is available.';
+    const engine = (process.env.EXECUTION_ENGINE || 'docker').toLowerCase();
+    let message = engine === 'onecompiler'
+      ? 'OneCompiler Cloud API execution is available.'
+      : 'Self-hosted Docker execution is available.';
+
     try {
       await compilerService.checkDocker();
     } catch (err) {
       if (process.env.ENABLE_LOCAL_EXECUTION_FALLBACK !== 'false') {
         health = 'degraded';
-        message = `Docker unavailable; local fallback enabled. ${err.message}`;
+        message = `Execution engine check failed; local fallback enabled. ${err.message}`;
       } else {
         health = 'unavailable';
         message = err.message;
@@ -19,8 +23,8 @@ export const getCompilerStatus = async (req, res, next) => {
 
     res.json({
       success: true,
-      provider: 'self-hosted-docker',
-      executionEngine: process.env.EXECUTION_ENGINE || 'docker',
+      provider: engine === 'onecompiler' ? 'onecompiler' : 'self-hosted-docker',
+      executionEngine: engine,
       localFallback: process.env.ENABLE_LOCAL_EXECUTION_FALLBACK !== 'false',
       health,
       supportedLanguages: ['python', 'javascript', 'java', 'cpp', 'c'],

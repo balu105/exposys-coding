@@ -4,6 +4,11 @@ import {
   verifyDockerAvailability,
 } from './dockerService.js';
 import localService from './localService.js';
+import {
+  executeCode as executeOneCompiler,
+  runAgainstTestCases as runOneCompiler,
+  checkHealth as checkOneCompilerHealth,
+} from './onecompiler.js';
 
 const {
   executeCode: executeCodeLocally,
@@ -72,11 +77,21 @@ const withLocalFallback = async (fn) => {
 };
 
 export const checkDocker = async () => {
+  if (EXECUTION_ENGINE === 'onecompiler') {
+    const health = await checkOneCompilerHealth();
+    if (health.status !== 'ok') {
+      throw new Error(health.message || 'OneCompiler API health check failed');
+    }
+    return true;
+  }
   assertDockerMode();
   return ensureDockerAvailable();
 };
 
 export const executeCode = async (options) => {
+  if (EXECUTION_ENGINE === 'onecompiler') {
+    return executeOneCompiler(options);
+  }
   return runWithExecutionSlot(async () => {
     assertDockerMode();
     const dockerResult = await withLocalFallback(async () => {
@@ -89,6 +104,9 @@ export const executeCode = async (options) => {
 };
 
 export const runAgainstTestCases = async (options) => {
+  if (EXECUTION_ENGINE === 'onecompiler') {
+    return runOneCompiler(options);
+  }
   return runWithExecutionSlot(async () => {
     assertDockerMode();
     const dockerResult = await withLocalFallback(async () => {
