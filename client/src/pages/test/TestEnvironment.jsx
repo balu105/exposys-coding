@@ -6,7 +6,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import toast from 'react-hot-toast';
 import { io } from 'socket.io-client';
 
-import { candidateAPI, submissionAPI, checkBackendHealth } from '../../services/api';
+import { candidateAPI, submissionAPI, checkBackendHealth, API_ORIGIN } from '../../services/api';
 import { selectCurrentUser } from '../../redux/authSlice';
 import {
   setCurrentTest,
@@ -100,7 +100,7 @@ export default function TestEnvironment() {
       setBackendOnline(healthy);
       if (!healthy) return;
 
-      const socket = io(import.meta.env.VITE_API_URL?.replace('/api', '') || 'http://localhost:5000', {
+      const socket = io(API_ORIGIN, {
         auth: { token: localStorage.getItem('edx_token') },
         reconnection: true,
         reconnectionAttempts: 5,

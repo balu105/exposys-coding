@@ -2,7 +2,7 @@ import { useParams } from 'react-router-dom';
 import { useEffect, useState, useRef } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { motion } from 'framer-motion';
-import { proctorAPI } from '../../services/api';
+import { proctorAPI, API_ORIGIN } from '../../services/api';
 import { Monitor, AlertTriangle, XCircle } from 'lucide-react';
 import io from 'socket.io-client';
 
@@ -85,7 +85,7 @@ export default function LiveMonitor() {
   // WebSocket for real-time updates
   useEffect(() => {
     if (!testId) return;
-    const socket = io(import.meta.env.VITE_API_URL?.replace('/api', '') || 'http://localhost:5000', {
+    const socket = io(API_ORIGIN, {
       auth: { token: localStorage.getItem('edx_token') },
     });
     socketRef.current = socket;

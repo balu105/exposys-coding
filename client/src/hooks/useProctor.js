@@ -4,6 +4,7 @@ import { logEvent, setFullscreen } from '../redux/proctorSlice';
 import { addWarning } from '../redux/testSlice';
 import toast from 'react-hot-toast';
 import { io } from 'socket.io-client';
+import { API_ORIGIN } from '../services/api';
 
 /**
  * useProctor — handles all anti-cheat event detection:
@@ -29,7 +30,7 @@ export default function useProctor({ testId, userId, enabled = true }) {
   useEffect(() => {
     if (!enabled || !testId || !userId) return;
 
-    const socket = io(import.meta.env.VITE_API_URL?.replace('/api', '') || 'http://localhost:5000', {
+    const socket = io(API_ORIGIN, {
       auth: { token: localStorage.getItem('edx_token') },
     });
     socketRef.current = socket;

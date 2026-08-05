@@ -9,7 +9,7 @@ const API_BASE = isLocal
   ? (import.meta.env.VITE_API_URL || 'http://localhost:5000/api')
   : 'https://securecode-api-gcur.onrender.com/api';
 const OFFLINE_MODE = import.meta.env.VITE_OFFLINE_MODE === 'true';
-const API_ORIGIN = API_BASE.replace(/\/api\/?$/, '');
+export const API_ORIGIN = API_BASE.replace(/\/api\/?$/, '');
 
 const api = axios.create({
   baseURL: API_BASE,
