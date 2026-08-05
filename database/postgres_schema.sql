@@ -375,18 +375,13 @@ CREATE TABLE IF NOT EXISTS mcq_questions (
 -- ============================================================
 -- 16. TEST_MCQ_QUESTIONS (MCQ Layout & Choices mapping)
 -- ============================================================
+DROP TABLE IF EXISTS test_mcq_questions CASCADE;
 CREATE TABLE IF NOT EXISTS test_mcq_questions (
     id              UUID    NOT NULL DEFAULT uuid_generate_v4() PRIMARY KEY,
     test_id         UUID    REFERENCES tests(id) ON DELETE CASCADE,
-    mcq_question_id UUID    NOT NULL,
-    question_text   TEXT    NOT NULL,
-    option_a        TEXT    NOT NULL,
-    option_b        TEXT    NOT NULL,
-    option_c        TEXT,
-    option_d        TEXT,
-    correct_option  VARCHAR(2) NOT NULL,
+    mcq_question_id UUID    NOT NULL REFERENCES mcq_questions(id) ON DELETE CASCADE,
     question_order  INTEGER DEFAULT 1,
-    marks           INTEGER DEFAULT 5,
+    marks           INTEGER DEFAULT 10,
     created_at      TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
