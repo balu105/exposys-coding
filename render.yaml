@@ -9,10 +9,8 @@ services:
     plan: free
     # Install dependencies on the server directory
     buildCommand: npm install --prefix server
-    # Run PostgreSQL schema migrations/initialization before launching the app
-    releaseCommand: npm --prefix server run db:init-postgres
-    # Start command for the Node REST API
-    startCommand: npm --prefix server start
+    # Start command for the Node REST API - run DB setup first, then boot server
+    startCommand: npm --prefix server run db:init-postgres && npm --prefix server start
     envVars:
       - key: NODE_ENV
         value: production
