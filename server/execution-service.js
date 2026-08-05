@@ -32,8 +32,17 @@ const allowedOrigins = [
   'http://127.0.0.1:5174',
 ].filter(Boolean);
 
+// Dynamic check to support credentialed requests even when CLIENT_URL is '*'
+const checkOrigin = (origin, callback) => {
+  if (!origin || allowedOrigins.includes('*') || allowedOrigins.includes(origin)) {
+    callback(null, origin || true);
+  } else {
+    callback(new Error('Not allowed by CORS'));
+  }
+};
+
 const io = new IO(server, {
-  cors: { origin: allowedOrigins, credentials: true },
+  cors: { origin: checkOrigin, credentials: true },
   transports: ['websocket', 'polling'],
 });
 
@@ -58,7 +67,7 @@ if (redisEnabled) {
 
 app.use(helmet({ crossOriginEmbedderPolicy: false }));
 app.use(cors({
-  origin:      allowedOrigins,
+  origin:      checkOrigin,
   credentials: true,
   methods:     ['GET','POST','PUT','DELETE','OPTIONS'],
 }));
