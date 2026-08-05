@@ -54,6 +54,10 @@ if (isPostgres) {
 const translateMySQLToPostgres = (sql) => {
   let res = sql;
   
+  // Translate MySQL '?' placeholders to PostgreSQL '$1, $2, ...' placeholders
+  let paramIndex = 1;
+  res = res.replace(/\?/g, () => `$${paramIndex++}`);
+  
   // Remove backticks
   res = res.replace(/`/g, '"');
   

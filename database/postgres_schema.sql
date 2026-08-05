@@ -6,6 +6,24 @@
 CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 
 -- ============================================================
+-- 0. TENANTS
+-- ============================================================
+CREATE TABLE IF NOT EXISTS tenants (
+    id         UUID          PRIMARY KEY DEFAULT uuid_generate_v4(),
+    name       VARCHAR(150)  NOT NULL,
+    type       VARCHAR(50)   NOT NULL CHECK (type IN ('college', 'company')),
+    status     VARCHAR(50)   DEFAULT 'trial' CHECK (status IN ('active', 'suspended', 'trial')),
+    settings   JSONB         DEFAULT NULL,
+    created_at TIMESTAMP     DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP     DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Seed Default Campus Tenant
+INSERT INTO tenants (id, name, type, status)
+VALUES ('00000000-0000-0000-0000-000000000000', 'Exposys Default College', 'college', 'active')
+ON CONFLICT (id) DO NOTHING;
+
+-- ============================================================
 -- 1. USERS (Candidates)
 -- ============================================================
 CREATE TABLE IF NOT EXISTS users (
@@ -22,11 +40,18 @@ CREATE TABLE IF NOT EXISTS users (
     reset_password_expires TIMESTAMP,
     refresh_token          TEXT,
     avatar_url             VARCHAR(500),
+    tenant_id              UUID          REFERENCES tenants(id) ON DELETE SET NULL,
+    role                   VARCHAR(50)   DEFAULT 'student',
     created_at             TIMESTAMP     DEFAULT CURRENT_TIMESTAMP,
     updated_at             TIMESTAMP     DEFAULT CURRENT_TIMESTAMP
 );
 
 CREATE INDEX IF NOT EXISTS idx_users_email ON users(email);
+
+-- Idempotency check: add columns in case the table existed before
+ALTER TABLE users ADD COLUMN IF NOT EXISTS tenant_id UUID REFERENCES tenants(id) ON DELETE SET NULL;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS role VARCHAR(50) DEFAULT 'student';
+UPDATE users SET tenant_id = '00000000-0000-0000-0000-000000000000' WHERE tenant_id IS NULL;
 
 -- ============================================================
 -- 2. ADMINS
@@ -39,12 +64,17 @@ CREATE TABLE IF NOT EXISTS admins (
     role          VARCHAR(50)   DEFAULT 'admin',
     refresh_token TEXT,
     last_login    TIMESTAMP,
+    tenant_id     UUID          REFERENCES tenants(id) ON DELETE SET NULL,
     created_at    TIMESTAMP     DEFAULT CURRENT_TIMESTAMP,
     updated_at    TIMESTAMP     DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT chk_admin_role CHECK (role IN ('super_admin', 'admin', 'recruiter'))
 );
 
 CREATE INDEX IF NOT EXISTS idx_admins_email ON admins(email);
+
+-- Idempotency check: add columns in case the table existed before
+ALTER TABLE admins ADD COLUMN IF NOT EXISTS tenant_id UUID REFERENCES tenants(id) ON DELETE SET NULL;
+UPDATE admins SET tenant_id = '00000000-0000-0000-0000-000000000000' WHERE tenant_id IS NULL;
 
 -- ============================================================
 -- 3. QUESTIONS
@@ -365,3 +395,371 @@ VALUES (
     '$2b$12$nd1Jm3hTMv9gv./46atOmuDRdO1zjVcIExCBeveSp4IkGlV1d1.de',
     'super_admin'
 ) ON CONFLICT (email) DO NOTHING;
+
+-- ============================================================
+-- 18. ENTERPRISE REDESIGN BOUNDED CONTEXT TABLES
+-- ============================================================
+
+CREATE TABLE IF NOT EXISTS academic_years (
+    id         UUID          PRIMARY KEY DEFAULT uuid_generate_v4(),
+    tenant_id  UUID          NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+    year_name  VARCHAR(100)  NOT NULL,
+    status     VARCHAR(50)   DEFAULT 'active' CHECK (status IN ('active', 'inactive')),
+    created_at TIMESTAMP     DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS departments (
+    id         UUID          PRIMARY KEY DEFAULT uuid_generate_v4(),
+    tenant_id  UUID          NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+    name       VARCHAR(255)  NOT NULL,
+    code       VARCHAR(50),
+    created_at TIMESTAMP     DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS faculty (
+    id            UUID          PRIMARY KEY DEFAULT uuid_generate_v4(),
+    tenant_id     UUID          NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+    department_id UUID          NOT NULL REFERENCES departments(id) ON DELETE CASCADE,
+    full_name     VARCHAR(255)  NOT NULL,
+    email         VARCHAR(255)  UNIQUE NOT NULL,
+    password_hash VARCHAR(255)  NOT NULL,
+    is_active     BOOLEAN       DEFAULT TRUE,
+    created_at    TIMESTAMP     DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS batches (
+    id               UUID          PRIMARY KEY DEFAULT uuid_generate_v4(),
+    tenant_id        UUID          NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+    academic_year_id UUID          NOT NULL REFERENCES academic_years(id) ON DELETE CASCADE,
+    name             VARCHAR(150)  NOT NULL,
+    created_at       TIMESTAMP     DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS semesters (
+    id              UUID          PRIMARY KEY DEFAULT uuid_generate_v4(),
+    tenant_id       UUID          NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+    batch_id        UUID          NOT NULL REFERENCES batches(id) ON DELETE CASCADE,
+    semester_number INTEGER       NOT NULL,
+    name            VARCHAR(100),
+    created_at      TIMESTAMP     DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS placement_drives (
+    id          UUID          PRIMARY KEY DEFAULT uuid_generate_v4(),
+    tenant_id   UUID          NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+    title       VARCHAR(255)  NOT NULL,
+    description TEXT,
+    start_date  DATE,
+    end_date    DATE,
+    status      VARCHAR(50)   DEFAULT 'upcoming' CHECK (status IN ('upcoming', 'active', 'completed', 'cancelled')),
+    created_at  TIMESTAMP     DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS eligibility_rules (
+    id                  UUID          PRIMARY KEY DEFAULT uuid_generate_v4(),
+    drive_id            UUID          NOT NULL REFERENCES placement_drives(id) ON DELETE CASCADE,
+    min_cgpa            DECIMAL(3,2),
+    max_backlogs        INTEGER       DEFAULT 0,
+    allowed_departments JSONB         DEFAULT NULL,
+    created_at          TIMESTAMP     DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS companies (
+    id         UUID          PRIMARY KEY DEFAULT uuid_generate_v4(),
+    tenant_id  UUID          NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+    name       VARCHAR(255)  NOT NULL,
+    industry   VARCHAR(150),
+    website    VARCHAR(255),
+    logo_url   VARCHAR(500),
+    created_at TIMESTAMP     DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS recruiters (
+    id            UUID          PRIMARY KEY DEFAULT uuid_generate_v4(),
+    company_id    UUID          NOT NULL REFERENCES companies(id) ON DELETE CASCADE,
+    full_name     VARCHAR(255)  NOT NULL,
+    email         VARCHAR(255)  UNIQUE NOT NULL,
+    password_hash VARCHAR(255)  NOT NULL,
+    created_at    TIMESTAMP     DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS hiring_managers (
+    id            UUID          PRIMARY KEY DEFAULT uuid_generate_v4(),
+    company_id    UUID          NOT NULL REFERENCES companies(id) ON DELETE CASCADE,
+    full_name     VARCHAR(255)  NOT NULL,
+    email         VARCHAR(255)  UNIQUE NOT NULL,
+    password_hash VARCHAR(255)  NOT NULL,
+    created_at    TIMESTAMP     DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS interviewers (
+    id            UUID          PRIMARY KEY DEFAULT uuid_generate_v4(),
+    company_id    UUID          NOT NULL REFERENCES companies(id) ON DELETE CASCADE,
+    full_name     VARCHAR(255)  NOT NULL,
+    email         VARCHAR(255)  UNIQUE NOT NULL,
+    password_hash VARCHAR(255)  NOT NULL,
+    created_at    TIMESTAMP     DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS job_postings (
+    id             UUID          PRIMARY KEY DEFAULT uuid_generate_v4(),
+    company_id     UUID          NOT NULL REFERENCES companies(id) ON DELETE CASCADE,
+    title          VARCHAR(255)  NOT NULL,
+    description    TEXT          NOT NULL,
+    requirements   TEXT,
+    skills_required JSONB         DEFAULT NULL,
+    location       VARCHAR(150),
+    salary_package VARCHAR(100),
+    status         VARCHAR(50)   DEFAULT 'draft' CHECK (status IN ('draft', 'published', 'closed')),
+    created_at     TIMESTAMP     DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS candidate_pipeline (
+    id         UUID          PRIMARY KEY DEFAULT uuid_generate_v4(),
+    job_id     UUID          NOT NULL REFERENCES job_postings(id) ON DELETE CASCADE,
+    student_id UUID          NOT NULL,
+    stage      VARCHAR(50)   DEFAULT 'applied' CHECK (stage IN ('applied', 'screening', 'assessment', 'interview', 'offer', 'hired', 'rejected')),
+    ai_score   INTEGER       DEFAULT NULL,
+    feedback   TEXT,
+    created_at TIMESTAMP     DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS offers (
+    id             UUID          PRIMARY KEY DEFAULT uuid_generate_v4(),
+    job_id         UUID          NOT NULL REFERENCES job_postings(id) ON DELETE CASCADE,
+    student_id     UUID          NOT NULL,
+    salary_offered VARCHAR(100),
+    joining_date   DATE,
+    status         VARCHAR(50)   DEFAULT 'pending' CHECK (status IN ('pending', 'accepted', 'declined', 'expired')),
+    created_at     TIMESTAMP     DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS students (
+    id          UUID          PRIMARY KEY DEFAULT uuid_generate_v4(),
+    user_id     UUID          UNIQUE NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    college_id  UUID,
+    batch_id    UUID,
+    semester_id UUID,
+    cgpa        DECIMAL(3,2),
+    backlogs    INTEGER       DEFAULT 0,
+    created_at  TIMESTAMP     DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS student_profiles (
+    id           UUID          PRIMARY KEY DEFAULT uuid_generate_v4(),
+    student_id   UUID          UNIQUE NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+    headline     VARCHAR(255),
+    bio          TEXT,
+    resume_url   VARCHAR(500),
+    github_url   VARCHAR(255),
+    linkedin_url VARCHAR(255),
+    created_at   TIMESTAMP     DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS student_skills (
+    id           UUID          PRIMARY KEY DEFAULT uuid_generate_v4(),
+    student_id   UUID          NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+    skill_name   VARCHAR(100)  NOT NULL,
+    proficiency  VARCHAR(50)   DEFAULT 'beginner' CHECK (proficiency IN ('beginner', 'intermediate', 'expert')),
+    created_at   TIMESTAMP     DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS jobs (
+    id                   UUID          PRIMARY KEY DEFAULT uuid_generate_v4(),
+    tenant_id            UUID          NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+    title                VARCHAR(255)  NOT NULL,
+    description          TEXT          NOT NULL,
+    requirements         TEXT,
+    skills_required      JSONB         DEFAULT NULL,
+    eligibility_criteria JSONB         DEFAULT NULL,
+    location             VARCHAR(150),
+    salary_package       VARCHAR(100),
+    status               VARCHAR(50)   DEFAULT 'draft' CHECK (status IN ('draft', 'published', 'closed')),
+    created_at           TIMESTAMP     DEFAULT CURRENT_TIMESTAMP,
+    updated_at           TIMESTAMP     DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS job_applications (
+    id                 UUID          PRIMARY KEY DEFAULT uuid_generate_v4(),
+    job_id             UUID          NOT NULL REFERENCES jobs(id) ON DELETE CASCADE,
+    student_id         UUID          NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    status             VARCHAR(50)   DEFAULT 'applied' CHECK (status IN ('applied', 'screening', 'assessment', 'interview', 'offer', 'hired', 'rejected')),
+    ai_screening_score INTEGER       DEFAULT NULL,
+    ats_metrics        JSONB         DEFAULT NULL,
+    applied_at         TIMESTAMP     DEFAULT CURRENT_TIMESTAMP,
+    updated_at         TIMESTAMP     DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT uq_job_student UNIQUE (job_id, student_id)
+);
+
+CREATE TABLE IF NOT EXISTS campus_drives (
+    id                  UUID          PRIMARY KEY DEFAULT uuid_generate_v4(),
+    company_id          UUID          NOT NULL REFERENCES companies(id) ON DELETE CASCADE,
+    name                VARCHAR(255)  NOT NULL,
+    hiring_type         VARCHAR(50)   DEFAULT 'on_campus' CHECK (hiring_type IN ('on_campus', 'pool_campus', 'off_campus')),
+    internship_fulltime VARCHAR(50)   DEFAULT 'full_time' CHECK (internship_fulltime IN ('internship', 'full_time', 'intern_to_fte')),
+    passing_year        INTEGER       NOT NULL,
+    min_cgpa            DECIMAL(3,2)  NOT NULL,
+    allowed_backlogs    INTEGER       DEFAULT 0,
+    salary_package      VARCHAR(100)  NOT NULL,
+    registration_start  TIMESTAMP     NOT NULL,
+    registration_end    TIMESTAMP     NOT NULL,
+    assessment_schedule TIMESTAMP,
+    interview_schedule  TIMESTAMP,
+    offer_release_date  TIMESTAMP,
+    status              VARCHAR(50)   DEFAULT 'draft' CHECK (status IN ('draft', 'active', 'paused', 'closed', 'archived')),
+    archived            BOOLEAN       DEFAULT FALSE,
+    created_at          TIMESTAMP     DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS drive_colleges (
+    id                UUID          PRIMARY KEY DEFAULT uuid_generate_v4(),
+    drive_id          UUID          NOT NULL REFERENCES campus_drives(id) ON DELETE CASCADE,
+    college_tenant_id UUID          NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+    created_at        TIMESTAMP     DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT uq_drive_college UNIQUE (drive_id, college_tenant_id)
+);
+
+CREATE TABLE IF NOT EXISTS drive_workflows (
+    id         UUID          PRIMARY KEY DEFAULT uuid_generate_v4(),
+    drive_id   UUID          UNIQUE NOT NULL REFERENCES campus_drives(id) ON DELETE CASCADE,
+    created_at TIMESTAMP     DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS drive_workflow_rounds (
+    id             UUID          PRIMARY KEY DEFAULT uuid_generate_v4(),
+    workflow_id    UUID          NOT NULL REFERENCES drive_workflows(id) ON DELETE CASCADE,
+    round_type     VARCHAR(100)  NOT NULL,
+    sequence_order INTEGER       NOT NULL,
+    is_enabled     BOOLEAN       DEFAULT TRUE,
+    config         JSONB         DEFAULT NULL,
+    created_at     TIMESTAMP     DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS drive_resume_rules (
+    id                UUID          PRIMARY KEY DEFAULT uuid_generate_v4(),
+    drive_id          UUID          UNIQUE NOT NULL REFERENCES campus_drives(id) ON DELETE CASCADE,
+    screening_mode    VARCHAR(50)   DEFAULT 'manual' CHECK (screening_mode IN ('ai', 'manual', 'hybrid')),
+    min_cgpa          DECIMAL(3,2),
+    skills            JSONB         DEFAULT NULL,
+    projects_count    INTEGER       DEFAULT 0,
+    experience_months INTEGER       DEFAULT 0,
+    keywords          JSONB         DEFAULT NULL,
+    min_ats_score     INTEGER       DEFAULT 0,
+    min_ai_score      INTEGER       DEFAULT 0,
+    created_at        TIMESTAMP     DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS drive_assessment_templates (
+    id         UUID          PRIMARY KEY DEFAULT uuid_generate_v4(),
+    round_id   UUID          NOT NULL REFERENCES drive_workflow_rounds(id) ON DELETE CASCADE,
+    test_id    UUID          NOT NULL REFERENCES tests(id) ON DELETE CASCADE,
+    created_at TIMESTAMP     DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS drive_interview_configurations (
+    id               UUID          PRIMARY KEY DEFAULT uuid_generate_v4(),
+    round_id         UUID          NOT NULL REFERENCES drive_workflow_rounds(id) ON DELETE CASCADE,
+    interview_type   VARCHAR(50)   DEFAULT 'mixed',
+    question_count   INTEGER       DEFAULT 5,
+    duration_minutes INTEGER       DEFAULT 15,
+    difficulty       VARCHAR(50)   DEFAULT 'medium',
+    language         VARCHAR(50)   DEFAULT 'english',
+    eval_parameters  JSONB         DEFAULT NULL,
+    created_at       TIMESTAMP     DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS drive_candidate_pipeline (
+    id                UUID          PRIMARY KEY DEFAULT uuid_generate_v4(),
+    drive_id          UUID          NOT NULL REFERENCES campus_drives(id) ON DELETE CASCADE,
+    student_id        UUID          NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+    current_round_index INTEGER     DEFAULT 0,
+    status            VARCHAR(50)   DEFAULT 'registered' CHECK (status IN ('registered', 'in_progress', 'promoted', 'rejected', 'hold', 'offered', 'joined')),
+    remarks           TEXT,
+    created_at        TIMESTAMP     DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT uq_drive_student UNIQUE (drive_id, student_id)
+);
+
+CREATE TABLE IF NOT EXISTS drive_round_results (
+    id              UUID          PRIMARY KEY DEFAULT uuid_generate_v4(),
+    pipeline_id     UUID          NOT NULL REFERENCES drive_candidate_pipeline(id) ON DELETE CASCADE,
+    round_id        UUID          NOT NULL REFERENCES drive_workflow_rounds(id) ON DELETE CASCADE,
+    score           DECIMAL(5,2)  DEFAULT NULL,
+    status          VARCHAR(50)   DEFAULT 'pending' CHECK (status IN ('pending', 'completed', 'passed', 'failed', 'hold', 'cheating_flagged')),
+    remarks         TEXT,
+    recruiter_notes TEXT,
+    cheating_alerts JSONB         DEFAULT NULL,
+    created_at      TIMESTAMP     DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT uq_pipeline_round UNIQUE (pipeline_id, round_id)
+);
+
+CREATE TABLE IF NOT EXISTS drive_offers (
+    id           UUID          PRIMARY KEY DEFAULT uuid_generate_v4(),
+    drive_id     UUID          NOT NULL REFERENCES campus_drives(id) ON DELETE CASCADE,
+    student_id   UUID          NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+    ctc          VARCHAR(100)  NOT NULL,
+    location     VARCHAR(150),
+    joining_date DATE,
+    status       VARCHAR(50)   DEFAULT 'pending' CHECK (status IN ('pending', 'accepted', 'declined', 'expired')),
+    document_url VARCHAR(500),
+    created_at   TIMESTAMP     DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT uq_drive_offer_student UNIQUE (drive_id, student_id)
+);
+
+CREATE TABLE IF NOT EXISTS college_drive_invitations (
+    id                UUID          PRIMARY KEY DEFAULT uuid_generate_v4(),
+    drive_id          UUID          NOT NULL REFERENCES campus_drives(id) ON DELETE CASCADE,
+    college_tenant_id UUID          NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+    status            VARCHAR(50)   DEFAULT 'pending' CHECK (status IN ('pending', 'accepted', 'rejected')),
+    remarks           TEXT,
+    created_at        TIMESTAMP     DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT uq_drive_invitation UNIQUE (drive_id, college_tenant_id)
+);
+
+CREATE TABLE IF NOT EXISTS student_drive_approvals (
+    id                 UUID          PRIMARY KEY DEFAULT uuid_generate_v4(),
+    drive_id           UUID          NOT NULL REFERENCES campus_drives(id) ON DELETE CASCADE,
+    student_id         UUID          NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+    eligibility_status VARCHAR(50)   DEFAULT 'eligible' CHECK (eligibility_status IN ('eligible', 'manual_approved', 'disqualified')),
+    remarks            TEXT,
+    created_at         TIMESTAMP     DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT uq_student_drive_approval UNIQUE (drive_id, student_id)
+);
+
+CREATE TABLE IF NOT EXISTS student_nominations (
+    id                UUID          PRIMARY KEY DEFAULT uuid_generate_v4(),
+    drive_id          UUID          NOT NULL REFERENCES campus_drives(id) ON DELETE CASCADE,
+    student_id        UUID          NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+    nomination_status VARCHAR(50)   DEFAULT 'pending' CHECK (nomination_status IN ('pending', 'approved', 'withdrawn')),
+    created_at        TIMESTAMP     DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT uq_student_nomination UNIQUE (drive_id, student_id)
+);
+
+CREATE TABLE IF NOT EXISTS practice_assessments (
+    id                UUID          PRIMARY KEY DEFAULT uuid_generate_v4(),
+    college_tenant_id UUID          NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+    test_id           UUID          NOT NULL REFERENCES tests(id) ON DELETE CASCADE,
+    title             VARCHAR(255)  NOT NULL,
+    type              VARCHAR(50)   DEFAULT 'coding' CHECK (type IN ('mcq', 'coding', 'sql', 'aptitude', 'english', 'mock_ai')),
+    is_mandatory      BOOLEAN       DEFAULT FALSE,
+    created_at        TIMESTAMP     DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS practice_results (
+    id           UUID          PRIMARY KEY DEFAULT uuid_generate_v4(),
+    practice_id  UUID          NOT NULL REFERENCES practice_assessments(id) ON DELETE CASCADE,
+    student_id   UUID          NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+    score        DECIMAL(5,2)  DEFAULT NULL,
+    status       VARCHAR(50)   DEFAULT 'completed' CHECK (status IN ('pending', 'completed', 'passed', 'failed')),
+    completed_at TIMESTAMP     DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT uq_student_practice UNIQUE (practice_id, student_id)
+);
+
+CREATE TABLE IF NOT EXISTS college_settings (
+    id                       UUID          PRIMARY KEY DEFAULT uuid_generate_v4(),
+    college_tenant_id        UUID          UNIQUE NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+    default_min_cgpa         DECIMAL(3,2)  DEFAULT 6.0,
+    default_max_backlogs     INTEGER       DEFAULT 0,
+    allowed_email_domains    JSONB         DEFAULT NULL,
+    notification_preferences JSONB         DEFAULT NULL,
+    created_at               TIMESTAMP     DEFAULT CURRENT_TIMESTAMP
+);
