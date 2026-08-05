@@ -349,6 +349,24 @@ CREATE INDEX IF NOT EXISTS idx_sessions_admin ON sessions(admin_id);
 CREATE INDEX IF NOT EXISTS idx_sessions_token ON sessions(session_token);
 
 -- ============================================================
+-- 15b. MCQ_QUESTIONS
+-- ============================================================
+CREATE TABLE IF NOT EXISTS mcq_questions (
+    id             UUID          PRIMARY KEY DEFAULT uuid_generate_v4(),
+    title          VARCHAR(255)  NOT NULL,
+    slug           VARCHAR(255)  UNIQUE NOT NULL,
+    description    TEXT,
+    options        JSONB         NOT NULL,
+    correct_answer VARCHAR(50)   NOT NULL,
+    difficulty     VARCHAR(20)   DEFAULT 'medium',
+    tags           JSONB,
+    is_active      BOOLEAN       DEFAULT TRUE,
+    created_by     UUID          REFERENCES admins(id) ON DELETE SET NULL,
+    created_at     TIMESTAMP     DEFAULT CURRENT_TIMESTAMP,
+    updated_at     TIMESTAMP     DEFAULT CURRENT_TIMESTAMP
+);
+
+-- ============================================================
 -- 16. TEST_MCQ_QUESTIONS (MCQ Layout & Choices mapping)
 -- ============================================================
 CREATE TABLE IF NOT EXISTS test_mcq_questions (

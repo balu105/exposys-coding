@@ -66,6 +66,12 @@ const translateMySQLToPostgres = (sql) => {
     return `${column} = ${val === '1' ? 'true' : 'false'}`;
   });
   
+  // Translate DATE_FORMAT(..., '%a') to TO_CHAR(..., 'Dy')
+  res = res.replace(/DATE_FORMAT\(([^,]+),\s*'%a'\)/gi, "TO_CHAR($1, 'Dy')");
+  
+  // Translate SUM(boolean_expression) to SUM(CASE WHEN boolean_expression THEN 1 ELSE 0 END)
+  res = res.replace(/SUM\(([^)]+?(=|>=|<=|>|<|\bIN\b)[^)]+?)\)/gi, "SUM(CASE WHEN $1 THEN 1 ELSE 0 END)");
+  
   // Replace standard date interval query
   res = res.replace(/DATE_SUB\(NOW\(\),\s*INTERVAL\s*(\d+)\s*DAY\)/gi, "NOW() - INTERVAL '$1 days'");
   
