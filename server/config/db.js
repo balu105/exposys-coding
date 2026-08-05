@@ -62,15 +62,41 @@ const translateMySQLToPostgres = (sql) => {
   res = res.replace(/`/g, '"');
   
   // Translate MySQL boolean integer literals (0/1) to PostgreSQL true/false
-  res = res.replace(/\b(is_active|is_verified|is_correct|archived)\s*=\s*(0|1)\b/gi, (match, column, val) => {
+  res = res.replace(/\b(is_[a-zA-Z0-9_]+|flagged_[a-zA-Z0-9_]+|archived|proctoring_enabled)\s*=\s*(0|1)\b/gi, (match, column, val) => {
     return `${column} = ${val === '1' ? 'true' : 'false'}`;
   });
   
   // Translate DATE_FORMAT(..., '%a') to TO_CHAR(..., 'Dy')
   res = res.replace(/DATE_FORMAT\(([^,]+),\s*'%a'\)/gi, "TO_CHAR($1, 'Dy')");
   
-  // Translate SUM(boolean_expression) to SUM(CASE WHEN boolean_expression THEN 1 ELSE 0 END)
-  res = res.replace(/SUM\(([^)]+?(=|>=|<=|>|<|\bIN\b)[^)]+?)\)/gi, "SUM(CASE WHEN $1 THEN 1 ELSE 0 END)");
+  // Balanced parser to translate SUM(boolean_expression) to SUM(CASE WHEN boolean_expression THEN 1 ELSE 0 END)
+  let sumIdx = res.indexOf('SUM(');
+  while (sumIdx !== -1) {
+    let openCount = 1;
+    let endIdx = -1;
+    for (let i = sumIdx + 4; i < res.length; i++) {
+      if (res[i] === '(') openCount++;
+      else if (res[i] === ')') openCount--;
+      
+      if (openCount === 0) {
+        endIdx = i;
+        break;
+      }
+    }
+    
+    if (endIdx !== -1) {
+      const expr = res.substring(sumIdx + 4, endIdx);
+      if (expr.includes('=') || expr.includes('>') || expr.includes('<') || expr.includes('IN') || expr.includes('CASE')) {
+        const replacement = `SUM(CASE WHEN ${expr} THEN 1 ELSE 0 END)`;
+        res = res.substring(0, sumIdx) + replacement + res.substring(endIdx + 1);
+        sumIdx = res.indexOf('SUM(', sumIdx + replacement.length);
+      } else {
+        sumIdx = res.indexOf('SUM(', sumIdx + 4);
+      }
+    } else {
+      break;
+    }
+  }
   
   // Replace standard date interval query
   res = res.replace(/DATE_SUB\(NOW\(\),\s*INTERVAL\s*(\d+)\s*DAY\)/gi, "NOW() - INTERVAL '$1 days'");
