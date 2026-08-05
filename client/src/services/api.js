@@ -4,7 +4,10 @@ import { logout, setToken as setTokenAction } from '../redux/authSlice';
 import toast from 'react-hot-toast';
 import { handleMockRequest } from './mockBackend';
 
-const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+const isLocal = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
+const API_BASE = isLocal
+  ? (import.meta.env.VITE_API_URL || 'http://localhost:5000/api')
+  : 'https://securecode-api-gcur.onrender.com/api';
 const OFFLINE_MODE = import.meta.env.VITE_OFFLINE_MODE === 'true';
 const API_ORIGIN = API_BASE.replace(/\/api\/?$/, '');
 
