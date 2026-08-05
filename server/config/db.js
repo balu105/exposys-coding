@@ -61,6 +61,11 @@ const translateMySQLToPostgres = (sql) => {
   // Remove backticks
   res = res.replace(/`/g, '"');
   
+  // Translate MySQL boolean integer literals (0/1) to PostgreSQL true/false
+  res = res.replace(/\b(is_active|is_verified|is_correct|archived)\s*=\s*(0|1)\b/gi, (match, column, val) => {
+    return `${column} = ${val === '1' ? 'true' : 'false'}`;
+  });
+  
   // Replace standard date interval query
   res = res.replace(/DATE_SUB\(NOW\(\),\s*INTERVAL\s*(\d+)\s*DAY\)/gi, "NOW() - INTERVAL '$1 days'");
   
