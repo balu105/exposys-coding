@@ -167,7 +167,9 @@ export const createTest = async (req, res, next) => {
              VALUES ($1,'test_assigned','New Test Assigned',$2)`,
             [user.id, `You have been assigned: ${title}`]
           );
-          try { await sendTestAssignmentEmail(email, user.full_name, title, start_time); } catch {}
+          sendTestAssignmentEmail(email, user.full_name, title, start_time).catch(err => {
+            console.error("Test assignment email sending failed:", err.message);
+          });
         }
       }
     }
@@ -363,7 +365,9 @@ export const assignCandidates = async (req, res, next) => {
       const { rows: [user] } = await query('SELECT id, full_name FROM users WHERE email = $1', [email.trim()]);
       if (user) {
         await query('INSERT IGNORE INTO test_assignments (test_id, user_id) VALUES ($1,$2)', [id, user.id]);
-        try { await sendTestAssignmentEmail(email, user.full_name, testRes.rows[0].title, testRes.rows[0].start_time); } catch {}
+        sendTestAssignmentEmail(email, user.full_name, testRes.rows[0].title, testRes.rows[0].start_time).catch(err => {
+          console.error("Test assignment email sending failed:", err.message);
+        });
         assigned++;
       }
     }

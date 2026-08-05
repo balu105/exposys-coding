@@ -33,7 +33,9 @@ export const register = async (req, res, next) => {
       [id, full_name, email, phone || null, password_hash, college_name || null, resume_url, verification_token, targetTenantId, 'student']
     );
 
-    try { await sendVerificationEmail(email, full_name, verification_token); } catch {}
+    sendVerificationEmail(email, full_name, verification_token).catch(err => {
+      console.error("Verification email sending failed:", err.message);
+    });
 
     res.status(201).json({
       success: true,
@@ -200,7 +202,9 @@ export const forgotPassword = async (req, res, next) => {
         'UPDATE users SET reset_password_token = ?, reset_password_expires = ? WHERE id = ?',
         [token, expires, rows[0].id]
       );
-      try { await sendPasswordResetEmail(email, rows[0].full_name, token); } catch {}
+      sendPasswordResetEmail(email, rows[0].full_name, token).catch(err => {
+        console.error("Password reset email sending failed:", err.message);
+      });
     }
     res.json({ success: true, message: 'If that email exists, a reset link has been sent.' });
   } catch (err) { next(err); }
